@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Vigie Route 237</title>
-<meta name="description" content="Zones de vigilance signalées par les conducteurs sur l'axe Yaoundé–Douala">
+<meta name="description" content="Zones de vigilance signalées par les conducteurs sur les routes nationales du Cameroun">
 <meta name="theme-color" content="#12355b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
@@ -56,11 +56,22 @@ button{font:inherit;cursor:pointer;border:0}
   background:var(--alerte);color:#fff;font-size:22px;font-weight:800;letter-spacing:.3px;box-shadow:var(--ombre)}
 #btnSignaler:active{transform:scale(.985)}
 
-/* Feuille de choix du type */
-#voile{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
-#voile.montre{display:flex}
-#feuille{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
-#feuille h2{margin:0 0 12px;font-size:17px}
+/* Sélecteur d'axe */
+#btnAxe{position:fixed;left:10px;top:calc(62px + env(safe-area-inset-top));z-index:450;max-width:calc(100% - 20px);padding:8px 14px;border-radius:99px;
+  background:var(--carte);color:var(--marine);font-weight:700;font-size:13px;box-shadow:var(--ombre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#listeAxes{display:grid;gap:8px;max-height:62vh;overflow:auto}
+.axe{text-align:left;background:var(--fond);border:2px solid var(--bord);border-radius:14px;padding:12px 14px;color:var(--texte)}
+.axe.choisi{border-color:var(--marine);background:#e8eef5}
+.axe b{display:block;font-size:15px}
+.axe small{display:block;color:var(--doux);font-size:13px;margin-top:2px}
+.axe .lz{display:block;font-size:13px;margin-top:6px}
+#fermerAxes{width:100%;margin-top:12px;padding:14px;border-radius:14px;background:transparent;color:var(--doux);font-weight:700}
+
+/* Feuilles (choix du type, choix de l'axe) */
+#voile,#voileAxes{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
+#voile.montre,#voileAxes.montre{display:flex}
+#feuille,#feuilleAxes{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+#feuille h2,#feuilleAxes h2{margin:0 0 12px;font-size:17px}
 #types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #types button{background:var(--fond);border:2px solid var(--bord);border-radius:16px;padding:16px 8px;font-weight:700;font-size:15px;color:var(--texte)}
 #types button:last-child:nth-child(odd){grid-column:1 / -1}
@@ -122,12 +133,22 @@ button{font:inherit;cursor:pointer;border:0}
   </div>
 </div>
 
+<button id="btnAxe" aria-label="Choisir un axe routier">Tous les axes ▾</button>
+
+<div id="voileAxes">
+  <div id="feuilleAxes">
+    <h2>État des axes</h2>
+    <div id="listeAxes"></div>
+    <button id="fermerAxes">Fermer</button>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <section class="plein" id="accueil">
   <div class="boite">
     <h2>Vigie Route 237</h2>
-    <p>Les conducteurs de l'axe Yaoundé–Douala se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, bouchons, accidents, obstacles, chaussée dégradée.</p>
+    <p>Les conducteurs des routes nationales (Douala, Ouest, Est, Nord) se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, bouchons, accidents, obstacles, chaussée dégradée.</p>
     <ul>
       <li><b>Sécurité d'abord.</b> Ne manipulez pas le téléphone en conduisant : confiez-le au passager ou fixez-le sur un support. Les alertes sont aussi vocales.</li>
       <li><b>Votre position</b> sert uniquement à vous alerter et à placer vos signalements. Vos trajets ne sont ni enregistrés ni transmis.</li>
@@ -162,8 +183,16 @@ const DIST_ALERTE = 2000;    // distance de déclenchement de l'alerte (m)
 const DIST_QUESTION = 500;   // distance à laquelle on demande « toujours là ? » (m)
 const PAS = 0.005;           // arrondi des positions signalées (≈ 500 m)
 
-/* Axe pilote : tracé simplifié de la N3 Yaoundé → Douala (sert au repère visuel et à la simulation). */
-const N3 = [[3.848,11.502],[3.783,11.383],[3.817,11.150],[3.883,10.850],[3.850,10.517],[3.800,10.133],[3.990,9.830],[4.050,9.770]];
+/* Axes couverts : tracés simplifiés (repère visuel, rattachement des zones à un axe, simulation).
+   Les alertes, elles, ne dépendent que du GPS : elles fonctionnent partout, même hors de ces axes.
+   Pour ajouter un axe, il suffit d'ajouter une ligne ici. */
+const AXES = [
+  {id:'n3',  route:'N3',  nom:'Yaoundé – Douala',             de:'Yaoundé',    pts:[[3.848,11.502],[3.783,11.383],[3.817,11.150],[3.883,10.850],[3.850,10.517],[3.800,10.133],[3.990,9.830],[4.050,9.770]]},
+  {id:'n4',  route:'N4',  nom:'Yaoundé – Bafoussam',          de:'Yaoundé',    pts:[[3.848,11.502],[4.167,11.533],[4.380,11.270],[4.750,11.230],[4.767,10.833],[4.883,10.800],[4.967,10.700],[5.150,10.517],[5.350,10.417],[5.478,10.418]]},
+  {id:'n10', route:'N10', nom:'Yaoundé – Bertoua',            de:'Yaoundé',    pts:[[3.848,11.502],[3.900,12.520],[3.983,13.183],[4.233,13.450],[4.578,13.685]]},
+  {id:'n1s', route:'N1',  nom:'Bertoua – Ngaoundéré',         de:'Bertoua',    pts:[[4.578,13.685],[5.600,14.083],[5.883,14.550],[6.517,14.300],[7.317,13.583]]},
+  {id:'n1n', route:'N1',  nom:'Ngaoundéré – Garoua – Maroua', de:'Ngaoundéré', pts:[[7.317,13.583],[7.850,13.600],[8.530,13.570],[9.300,13.400],[9.760,13.960],[10.590,14.320]]}
+];
 
 /* ---------- Stockage local ---------- */
 let DB = {};
@@ -186,14 +215,36 @@ function cap(a, b){
 const ecart = (c1, c2) => { const d = Math.abs(c1 - c2) % 360; return d > 180 ? 360 - d : d; };
 const arrondi = v => Math.round(v / PAS) * PAS;
 
-const troncons = N3.slice(1).map((p, i) => { const a = {lat:N3[i][0], lon:N3[i][1]}, b = {lat:p[0], lon:p[1]}; return {a, b, l:dist(a, b), c:cap(a, b)}; });
-const LONGUEUR_N3 = troncons.reduce((s, t) => s + t.l, 0);
-function pointN3(m){
-  for (const t of troncons){
+for (const ax of AXES){
+  ax.troncons = ax.pts.slice(1).map((p, i) => { const a = {lat:ax.pts[i][0], lon:ax.pts[i][1]}, b = {lat:p[0], lon:p[1]}; return {a, b, l:dist(a, b), c:cap(a, b)}; });
+  ax.longueur = ax.troncons.reduce((s, t) => s + t.l, 0);
+}
+/* Point situé à m mètres du début de l'axe. */
+function pointAxe(ax, m){
+  for (const t of ax.troncons){
     if (m <= t.l){ const k = m / t.l; return {lat:t.a.lat + (t.b.lat - t.a.lat) * k, lon:t.a.lon + (t.b.lon - t.a.lon) * k, cap:t.c}; }
     m -= t.l;
   }
-  const d = troncons[troncons.length - 1]; return {lat:d.b.lat, lon:d.b.lon, cap:d.c};
+  const d = ax.troncons[ax.troncons.length - 1]; return {lat:d.b.lat, lon:d.b.lon, cap:d.c};
+}
+/* Distance d'un point à l'axe (d) et position le long de l'axe (pk), en mètres. */
+function projeter(ax, p){
+  let mieux = {d:Infinity, pk:0}, cumul = 0;
+  for (const t of ax.troncons){
+    const kx = Math.cos(t.a.lat * RAD) * 111320, ky = 110540;
+    const bx = (t.b.lon - t.a.lon) * kx, by = (t.b.lat - t.a.lat) * ky, px = (p.lon - t.a.lon) * kx, py = (p.lat - t.a.lat) * ky;
+    const k = Math.max(0, Math.min(1, (px * bx + py * by) / (bx * bx + by * by || 1)));
+    const d = Math.hypot(px - k * bx, py - k * by);
+    if (d < mieux.d) mieux = {d, pk:cumul + k * t.l};
+    cumul += t.l;
+  }
+  return mieux;
+}
+/* Axe le plus proche d'un point, s'il est à moins de 10 km (les tracés sont simplifiés). */
+function axeProche(p){
+  let m = null;
+  for (const ax of AXES){ const r = projeter(ax, p); if (r.d < 10000 && (!m || r.d < m.d)) m = {ax, d:r.d, pk:r.pk}; }
+  return m;
 }
 
 /* ---------- Accès aux données : démo (local) ou Supabase ---------- */
@@ -205,13 +256,15 @@ async function rpc(fn, args){
   return r.json();
 }
 function semerDemo(){
-  if (DB.seme) return;
+  if (DB.seme === 2) return;
   const n = Date.now();
-  DB.alertes = [[0.03,'radar'],[0.07,'obstacle'],[0.12,'accident'],[0.17,'bouchon'],[0.5,'chaussee']].map(([k, type], i) => {
-    const p = pointN3(LONGUEUR_N3 * k);
+  const exemples = [[0,0.03,'radar'],[0,0.07,'obstacle'],[0,0.12,'accident'],[0,0.17,'bouchon'],[0,0.5,'chaussee'],
+                    [1,0.04,'radar'],[1,0.45,'bouchon'],[2,0.05,'chaussee'],[2,0.6,'accident'],[3,0.3,'obstacle'],[4,0.5,'radar']];
+  DB.alertes = (DB.alertes || []).filter(a => !a.exemple).concat(exemples.map(([x, k, type], i) => {
+    const p = pointAxe(AXES[x], AXES[x].longueur * k);
     return {id:'ex' + i, type, lat:arrondi(p.lat), lon:arrondi(p.lon), cap:Math.round(p.cap), t:n - 12 * 60000, exp:n + TYPES[type].duree * 60000, oui:1 + i % 2, non:0, exemple:true};
-  });
-  DB.seme = true; sauver();
+  }));
+  DB.seme = 2; sauver();
 }
 async function charger(){
   if (enLigne()) return (await rpc('zones_actives', {})).filter(a => TYPES[a.type]);
@@ -238,7 +291,7 @@ async function voter(id, present){
 /* ---------- Carte ---------- */
 const carte = L.map('carte', {zoomControl:false, attributionControl:true}).setView([3.86, 10.75], 8);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(carte);
-L.polyline(N3, {color:'#12355b', weight:4, opacity:.35, dashArray:'6 8'}).addTo(carte);
+for (const ax of AXES) ax.ligne = L.polyline(ax.pts, {color:'#12355b', weight:4, opacity:.35, dashArray:'6 8'}).addTo(carte);
 const coucheZones = L.layerGroup().addTo(carte);
 let marqueurMoi = null, suivre = true;
 carte.on('dragstart', () => { suivre = false; });
@@ -256,10 +309,50 @@ function dessiner(){
       .bindPopup('<b>' + t.nom + '</b><br>Signalé ' + ageTexte(a.age) + '<br>' + a.oui + ' confirmation' + (a.oui > 1 ? 's' : '') + (a.exemple ? '<br><i>Exemple de démonstration</i>' : ''));
   }
 }
+function recevoir(liste){ alertes = liste; for (const a of alertes) a._ax = axeProche(a); }
 async function rafraichir(){
-  try { alertes = await charger(); dessiner(); verifier(); }
+  try { recevoir(await charger()); dessiner(); majAxe(); verifier(); }
   catch { toast('Réseau indisponible — dernières zones connues'); }
 }
+
+/* ---------- Axes : détection automatique ou choix manuel, et état de chaque axe ---------- */
+function axeCourant(){
+  if (DB.axe) return AXES.find(a => a.id === DB.axe) || null;
+  const m = moi && axeProche(moi); return m ? m.ax : null;
+}
+const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+let axeAffiche;
+function majAxe(){
+  const ax = axeCourant();
+  const n = ax ? alertes.filter(a => a._ax && a._ax.ax === ax).length : alertes.length;
+  document.getElementById('btnAxe').textContent = (ax ? ax.route + ' · ' + ax.nom : 'Tous les axes') + ' · ' + pluriel(n, 'zone') + ' ▾';
+  if (ax !== axeAffiche){ axeAffiche = ax; for (const x of AXES) x.ligne.setStyle({opacity:x === ax ? .75 : .3, weight:x === ax ? 5 : 4}); }
+}
+const voileAxes = document.getElementById('voileAxes');
+function ouvrirAxes(){
+  let h = '<button class="axe' + (DB.axe ? '' : ' choisi') + '" data-axe=""><b>Automatique</b><small>L\'axe est reconnu d\'après votre position</small></button>';
+  for (const ax of AXES){
+    const z = alertes.filter(a => a._ax && a._ax.ax === ax).sort((x, y) => x._ax.pk - y._ax.pk);
+    h += '<button class="axe' + (DB.axe === ax.id ? ' choisi' : '') + '" data-axe="' + ax.id + '"><b>' + ax.route + ' · ' + ax.nom + '</b>'
+      + '<small>' + Math.round(ax.longueur / 1000) + ' km · ' + (z.length ? pluriel(z.length, 'zone') + ' en cours' : 'aucune zone signalée') + '</small>'
+      + z.slice(0, 8).map(a => '<span class="lz">' + TYPES[a.type].ico + ' ' + TYPES[a.type].nom + ' à ' + Math.round(a._ax.pk / 1000) + ' km de ' + ax.de + ' · ' + ageTexte(a.age) + '</span>').join('')
+      + '</button>';
+  }
+  document.getElementById('listeAxes').innerHTML = h;
+  voileAxes.classList.add('montre');
+}
+document.getElementById('btnAxe').onclick = ouvrirAxes;
+document.getElementById('fermerAxes').onclick = () => voileAxes.classList.remove('montre');
+voileAxes.onclick = e => { if (e.target === voileAxes) voileAxes.classList.remove('montre'); };
+document.getElementById('listeAxes').onclick = e => {
+  const b = e.target.closest('button[data-axe]'); if (!b) return;
+  DB.axe = b.dataset.axe || null; sauver();
+  voileAxes.classList.remove('montre');
+  const ax = AXES.find(a => a.id === DB.axe);
+  if (ax){ suivre = false; carte.fitBounds(ax.ligne.getBounds(), {paddingTopLeft:[20, 120], paddingBottomRight:[20, 120]}); }
+  else if (moi){ suivre = true; carte.setView([moi.lat, moi.lon], 13); }
+  majAxe();
+};
 
 /* ---------- Position, vitesse, cap ---------- */
 let moi = null, veille = null;
@@ -272,6 +365,7 @@ function majPosition(lat, lon, vit, c){
   if (!marqueurMoi) marqueurMoi = L.marker([lat, lon], {icon:L.divIcon({className:'', html:'<div class="moi"></div>', iconSize:[20,20], iconAnchor:[10,10]}), zIndexOffset:1000}).addTo(carte);
   else marqueurMoi.setLatLng([lat, lon]);
   if (suivre) carte.setView([lat, lon], Math.max(carte.getZoom(), 13), {animate:true});
+  if (!DB.axe) majAxe();
   verifier();
 }
 function demarrerGPS(){
@@ -289,12 +383,13 @@ let simu = null, simuM = 0;
 function basculerSimu(){
   const b = document.getElementById('btnSimu');
   if (simu){ clearInterval(simu); simu = null; b.classList.remove('actif'); b.textContent = '▶'; toast('Simulation arrêtée'); return; }
+  const ax = AXES.find(a => a.id === DB.axe) || AXES[0];   // l'axe choisi, sinon Yaoundé – Douala
   simuM = 0; vus.clear(); fermerBandeau(); suivre = true; moi = null;
-  b.classList.add('actif'); b.textContent = '■'; toast('Simulation : Yaoundé → Douala (accélérée)');
+  b.classList.add('actif'); b.textContent = '■'; toast('Simulation accélérée : ' + ax.nom);
   simu = setInterval(() => {
     simuM += 100;
-    if (simuM >= LONGUEUR_N3){ basculerSimu(); return; }
-    const p = pointN3(simuM); majPosition(p.lat, p.lon, 25, p.cap);
+    if (simuM >= ax.longueur){ basculerSimu(); return; }
+    const p = pointAxe(ax, simuM); majPosition(p.lat, p.lon, 25, p.cap);
   }, 400);
 }
 
@@ -386,9 +481,9 @@ document.getElementById('types').onclick = async e => {
     if (r === 'invalide') return toast('Signalement refusé (hors zone couverte)');
     dernierEnvoi = Date.now();
     toast(r === 'fusion' ? 'Zone déjà signalée — merci, elle est prolongée' : 'Merci ! Zone signalée aux autres conducteurs');
-    alertes = await charger();
+    recevoir(await charger());
     alertes.filter(a => a.type === b.dataset.type && dist(a, ici) < 1500).forEach(a => vus.add(a.id));   // ne pas s'alerter soi-même
-    dessiner(); verifier();
+    dessiner(); majAxe(); verifier();
   } catch { toast('Envoi impossible — vérifiez le réseau'); }
 };
 

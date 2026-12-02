@@ -1,7 +1,7 @@
 {
   "name": "Vigie Route 237",
   "short_name": "Vigie Route",
-  "description": "Zones de vigilance signalées par les conducteurs sur l'axe Yaoundé–Douala",
+  "description": "Zones de vigilance signalées par les conducteurs sur les routes nationales du Cameroun",
   "start_url": "index.html",
   "display": "standalone",
   "orientation": "portrait",
