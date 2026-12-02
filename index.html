@@ -93,6 +93,7 @@ button{font:inherit;cursor:pointer;border:0}
 
 /* Trafic en ville */
 #resumeVille{margin:0 0 10px;font-size:14px;color:var(--doux)}
+#btnAutreVille{padding:8px 12px;border-radius:99px;background:var(--marine);color:#fff;font-weight:800;font-size:13px;box-shadow:var(--ombre);white-space:nowrap}
 #choixVille{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
 #choixVille button{padding:10px;border-radius:12px;background:var(--fond);border:2px solid var(--bord);font-weight:700;color:var(--texte)}
 #choixVille button.choisi{background:var(--marine);border-color:var(--marine);color:#fff}
@@ -184,6 +185,7 @@ button{font:inherit;cursor:pointer;border:0}
 
 <div id="pastilles">
   <button id="btnVille" aria-label="Trafic en ville">🚦 Yaoundé ▾</button>
+  <button id="btnAutreVille" aria-label="Changer de ville">⇄ Douala</button>
   <button id="btnTrajet" aria-label="Définir mon trajet">🧭 Mon trajet</button>
   <button id="btnAxe" aria-label="Choisir un axe routier">Tous les axes ▾</button>
 </div>
@@ -257,6 +259,7 @@ button{font:inherit;cursor:pointer;border:0}
     </ul>
     <button class="gros" id="btnAccepter">J'accepte et je démarre</button>
     <button class="lien" id="btnEffacer" hidden>Effacer mes données de cet appareil</button>
+    <button class="lien" id="btnMaj">Mettre l'application à jour</button>
     <p id="version"></p>
   </div>
 </section>
@@ -290,41 +293,50 @@ const DIST_VILLE = 800;      // distance d'alerte à l'approche d'un carrefour s
 const CITES = [{id:'yde', nom:'Yaoundé', centre:[3.862, 11.515], lieux:[
   ['poste','Poste Centrale',3.8607,11.5205,'Centre'],['intendance','Carrefour Intendance',3.8665,11.5205,'Centre'],['warda','Carrefour Warda',3.8718,11.5147,'Centre'],
   ['abbia','Carrefour Abbia',3.8690,11.5171,'Centre'],['elig-essono','Carrefour Elig-Essono',3.8708,11.5238,'Centre'],['mokolo','Marché Mokolo',3.8747,11.5002,'Centre'],
-  ['emia','Carrefour EMIA',3.8624,11.5041,'Centre'],['melen','Melen',3.8646,11.4964,'Centre'],['obili','Carrefour Obili',3.8573,11.4925,'Centre'],
+  ['emia','Carrefour EMIA',3.8624,11.5041,'Centre'],['melen','Melen (Total)',3.8640,11.4966,'Centre'],['obili','Carrefour Obili',3.8573,11.4925,'Centre'],
   ['mvog-mbi','Carrefour Mvog-Mbi',3.8510,11.5216,'Centre'],['vogt','Carrefour Vogt',3.8443,11.5014,'Centre'],['mvog-ada','Mvog-Ada (Pakita)',3.8684,11.5321,'Centre'],
   ['bastos','Carrefour Bastos',3.8924,11.5115,'Nord'],['nlongkak','Rond-point Nlongkak',3.8891,11.5224,'Nord'],['regie','Carrefour Régie',3.8956,11.5231,'Nord'],
   ['jamot','Carrefour Jamot',3.8988,11.5240,'Nord'],['elig-edzoa','Elig-Edzoa',3.8868,11.5305,'Nord'],['etoudi','Carrefour Etoudi',3.9156,11.5240,'Nord'],
-  ['emana','Emana',3.9328,11.5223,'Nord'],['messassi','Carrefour Messassi',3.9419,11.5185,'Nord'],['golf','Carrefour Golf',3.8971,11.4972,'Nord'],
-  ['tsinga','Tsinga (sous-préfecture)',3.8869,11.5017,'Nord'],['madagascar','Madagascar',3.8795,11.4978,'Nord'],['ngousso','Ngousso',3.9026,11.5491,'Nord'],
+  ['emana','Emana (pont)',3.9357,11.5198,'Nord'],['messassi','Carrefour Messassi',3.9419,11.5185,'Nord'],['golf','Carrefour Golf',3.8971,11.4972,'Nord'],
+  ['tsinga','Tsinga (sous-préfecture)',3.8869,11.5017,'Nord'],['madagascar','Marché Madagascar',3.8804,11.4931,'Nord'],['ngousso','Ngousso (Sonel)',3.8953,11.5503,'Nord'],
   ['rail-ngousso','Carrefour Rail Ngousso',3.9083,11.5370,'Nord'],['plateau','Essos (Hôtel du Plateau)',3.8789,11.5497,'Est'],
   ['mimboman','Carrefour Sapeur Mimboman',3.8690,11.5497,'Est'],['nkomo','Carrefour Nkomo',3.8411,11.5512,'Est'],['ekounou','Carrefour Ekounou',3.8444,11.5415,'Est'],
-  ['awae','Carrefour Awaé',3.8304,11.5515,'Est'],['biteng','Biteng',3.8515,11.5567,'Est'],['nkondengui','Carrefour Nkondengui',3.8528,11.5371,'Est'],
-  ['mvan','Mvan',3.8226,11.5163,'Sud'],['nsam','Carrefour Nsam',3.8267,11.5077,'Sud'],['ahala','Ahala',3.8037,11.5010,'Sud'],
+  ['awae','Carrefour Awaé',3.8304,11.5515,'Est'],['biteng','Carrefour Sous-Manguiers (Biteng)',3.8503,11.5547,'Est'],['nkondengui','Carrefour Nkondengui',3.8528,11.5371,'Est'],
+  ['mvan','Mvan (Total, échangeur)',3.8282,11.5181,'Sud'],['nsam','Carrefour Nsam',3.8267,11.5077,'Sud'],['ahala','Ahala Centre',3.8081,11.5011,'Sud'],
   ['odza','Odza (Petit Marché)',3.8015,11.5339,'Sud'],['ekoumdoum','Carrefour Ekoumdoum',3.8225,11.5350,'Sud'],['amitie','Carrefour de l\'Amitié',3.8254,11.5367,'Sud'],
   ['biyem-assi','Carrefour Biyem-Assi',3.8495,11.4863,'Ouest'],['acacias','Carrefour Acacias',3.8409,11.4886,'Ouest'],['express','Rond-point Express',3.8361,11.4842,'Ouest'],
-  ['tkc','Carrefour TKC',3.8410,11.4774,'Ouest'],['mendong','Mendong',3.8346,11.4727,'Ouest'],['jouvence','Carrefour Jouvence',3.8283,11.4796,'Ouest'],
+  ['tkc','Carrefour TKC',3.8410,11.4774,'Ouest'],['mendong','Rond-point Mendong',3.8314,11.4714,'Ouest'],['jouvence','Carrefour Jouvence',3.8283,11.4796,'Ouest'],
   ['simbock','Carrefour Simbock',3.8217,11.4722,'Ouest'],['damas','Rond-point Damas',3.8161,11.4893,'Ouest'],['meec','Carrefour MEEC',3.8696,11.4851,'Ouest'],
-  ['nkolbisson','Carrefour Nkolbisson',3.8727,11.4542,'Ouest']
+  ['nkolbisson','Carrefour Nkolbisson',3.8727,11.4542,'Ouest'],
+  ['trois-statues','Carrefour Trois Statues',3.8447,11.5137,'Centre'],['olezoa','Olezoa',3.8493,11.5149,'Centre'],['etoa-meki','Place Etoa-Meki',3.8823,11.5237,'Centre'],
+  ['atangana-mballa','Mvog-Atangana-Mballa',3.8489,11.5193,'Centre'],['omnisports','Omnisports',3.8873,11.5399,'Nord'],['sorcier','Carrefour Sorcier',3.9071,11.5300,'Nord'],
+  ['olembe','Olembé (gare routière, entrée Nord)',3.9589,11.5374,'Nord'],['anguissa','Carrefour Anguissa',3.8615,11.5375,'Est'],['nkoabang','Nkoabang (entrée Est)',3.8621,11.5857,'Est'],
+  ['tropicana','Tropicana',3.8163,11.5260,'Sud'],['ahala-barriere','Ahala Barrière (entrée Sud)',3.7950,11.4936,'Sud'],['shell-nsimeyong','Shell Nsimeyong',3.8399,11.4960,'Ouest']
 ]}, {id:'dla', nom:'Douala', centre:[4.050, 9.725], lieux:[
-  ['dla-deido','Rond-point Deido',4.0641,9.7068,'Centre'],['dla-wouri','Pont du Wouri',4.0720,9.6931,'Centre'],['dla-soudanaise','Carrefour Soudanaise (Akwa)',4.0480,9.6943,'Centre'],
-  ['dla-akwa','Akwa',4.0525,9.6963,'Centre'],['dla-bonanjo','Bonanjo',4.0430,9.6865,'Centre'],['dla-deux-eglises','Carrefour Deux Églises',4.0429,9.7062,'Centre'],
-  ['dla-sandaga','Marché Sandaga',4.0615,9.7025,'Centre'],['dla-bessengue','Feu rouge Bessengué',4.0592,9.7113,'Centre'],['dla-mboppi','Marché Mboppi',4.0468,9.7150,'Centre'],
-  ['dla-camp-yabassi','Camp Yabassi',4.0432,9.7092,'Centre'],['dla-marche-central','Marché Central',4.0359,9.7047,'Centre'],['dla-dernier-poteau','Carrefour Dernier Poteau',4.0379,9.7204,'Centre'],
-  ['dla-new-bell','New Bell',4.0315,9.7058,'Centre'],['dla-bonapriso','Bonapriso',4.0256,9.6930,'Centre'],['dla-ange-raphael','Ange Raphaël',4.0226,9.7018,'Centre'],
-  ['dla-air','Carrefour de l\'Air',4.0199,9.7012,'Centre'],
-  ['dla-deido-plage','Carrefour Deido Plage',4.0689,9.7119,'Nord'],['dla-ecole-publique','Rond-point École Publique (Deido)',4.0646,9.7146,'Nord'],['dla-tonnerre','Carrefour Tonnerre (Bépanda)',4.0721,9.7268,'Nord'],
-  ['dla-bepanda','Rond-point Bépanda Ambiance',4.0624,9.7299,'Nord'],['dla-safari','Carrefour Safari',4.0769,9.7306,'Nord'],['dla-maetur','Rond-point Maetur',4.0855,9.7341,'Nord'],
-  ['dla-santa-barbara','Carrefour Santa Barbara',4.0843,9.7411,'Nord'],['dla-bonamoussadi','Bonamoussadi',4.0944,9.7394,'Nord'],['dla-etoo','Carrefour Eto\'o',4.0871,9.7438,'Nord'],
-  ['dla-petit-pays','Rond-point Petit-Pays',4.0791,9.7492,'Nord'],['dla-makepe','Carrefour Lycée de Maképé',4.0826,9.7570,'Nord'],['dla-express','Carrefour Express (Logpom)',4.0827,9.7656,'Nord'],
-  ['dla-andem','Carrefour Andem',4.0869,9.7654,'Nord'],['dla-basson','Carrefour Basson',4.0808,9.7716,'Nord'],['dla-ndogbong','Ndogbong',4.0645,9.7521,'Nord'],
-  ['dla-ndokoti','Carrefour Ndokoti',4.0438,9.7431,'Est'],['dla-palais-ndokoti','Rond-point Palais de justice (Ndokoti)',4.0461,9.7446,'Est'],['dla-bp-cite','Rond-point BP Cité',4.0474,9.7284,'Est'],
-  ['dla-palmiers','Cité des Palmiers',4.0543,9.7641,'Est'],['dla-pk8','PK8',4.0470,9.7578,'Est'],['dla-pk10','PK10',4.0491,9.7727,'Est'],
-  ['dla-logbaba','Carrefour Tunnel Logbaba',4.0357,9.7520,'Est'],['dla-ccc','Carrefour CCC',4.0336,9.7402,'Est'],['dla-nyalla','Carrefour Nyalla Rail',4.0347,9.7787,'Est'],
-  ['dla-yassa','Carrefour Yassa',4.0006,9.8053,'Est'],
-  ['dla-dakar','Rond-point Dakar',4.0253,9.7352,'Sud'],['dla-brazzaville','Brazzaville',4.0234,9.7293,'Sud'],['dla-mandela','Carrefour Nelson Mandela (Village)',4.0118,9.7323,'Sud'],
-  ['dla-grand-mall','Douala Grand Mall (aéroport)',4.0229,9.7198,'Sud'],['dla-espoir','Carrefour Espoir',4.0230,9.7469,'Sud'],['dla-saint-nicolas','Carrefour Saint Nicolas',4.0203,9.7615,'Sud'],
-  ['dla-bonaberi','Bonabéri',4.0822,9.6650,'Ouest'],['dla-garage','Carrefour de Garage (Bonabéri)',4.0719,9.6748,'Ouest'],['dla-alhadji','Carrefour Alhadji (Bonabéri)',4.0688,9.6564,'Ouest'],
-  ['dla-block7','Carrefour Block 7 (Bonabéri)',4.0775,9.6597,'Ouest']
+  ['dla-deido','Rond-point Deido',4.0641,9.7068,'Centre'],['dla-wouri','Pont du Wouri',4.0720,9.6931,'Centre'],['dla-rp4','Rond-point 4e',4.0606,9.7032,'Centre'],
+  ['dla-sandaga','Marché Sandaga',4.0615,9.7025,'Centre'],['dla-bessengue','Feu rouge Bessengué',4.0592,9.7113,'Centre'],['dla-soudanaise','Carrefour Soudanaise (Akwa)',4.0480,9.6943,'Centre'],
+  ['dla-akwa','Akwa (Ancien Dalip)',4.0460,9.6987,'Centre'],['dla-bonanjo','Bonanjo',4.0430,9.6865,'Centre'],['dla-deux-eglises','Carrefour Deux Églises',4.0429,9.7062,'Centre'],
+  ['dla-camp-yabassi','Camp Yabassi',4.0432,9.7092,'Centre'],['dla-mboppi','Marché Mboppi',4.0468,9.7149,'Centre'],['dla-omnisport','Rond-point Omnisport',4.0496,9.7184,'Centre'],
+  ['dla-njo-njo','Njo-Njo (Total)',4.0359,9.6946,'Centre'],['dla-marche-central','Marché Central',4.0358,9.7056,'Centre'],['dla-nkololoun','Marché Nkololoun',4.0365,9.7117,'Centre'],
+  ['dla-dernier-poteau','Carrefour Dernier Poteau',4.0379,9.7204,'Centre'],['dla-new-bell','New Bell',4.0315,9.7058,'Centre'],['dla-ange-raphael','Ange Raphaël',4.0226,9.7018,'Centre'],
+  ['dla-air','Carrefour de l\'Air',4.0199,9.7012,'Centre'],['dla-deido-plage','Carrefour Deido Plage',4.0689,9.7119,'Nord'],['dla-ecole-publique','Rond-point École Publique (Deido)',4.0646,9.7146,'Nord'],
+  ['dla-tonnerre','Carrefour Tonnerre (Bépanda)',4.0721,9.7268,'Nord'],['dla-bepanda','Rond-point Bépanda Ambiance',4.0624,9.7299,'Nord'],['dla-safari','Carrefour Safari',4.0769,9.7306,'Nord'],
+  ['dla-akwa-nord','Akwa Nord (petit marché)',4.0825,9.7189,'Nord'],['dla-maetur','Rond-point Maetur',4.0855,9.7341,'Nord'],['dla-santa-barbara','Carrefour Santa Barbara',4.0843,9.7411,'Nord'],
+  ['dla-bonamoussadi','Bonamoussadi (marché)',4.0933,9.7379,'Nord'],['dla-etoo','Carrefour Eto\'o',4.0871,9.7438,'Nord'],['dla-petit-pays','Rond-point Petit-Pays',4.0791,9.7492,'Nord'],
+  ['dla-makepe','Carrefour Lycée de Maképé',4.0826,9.7570,'Nord'],['dla-express','Carrefour Express (Logpom)',4.0827,9.7656,'Nord'],['dla-andem','Carrefour Andem',4.0869,9.7654,'Nord'],
+  ['dla-basson','Carrefour Basson',4.0808,9.7716,'Nord'],['dla-ndogbong','Ndogbong',4.0645,9.7521,'Nord'],['dla-bp-cite','Rond-point BP Cité',4.0474,9.7284,'Est : Ndokoti et axe lourd'],
+  ['dla-ndokoti','Carrefour Ndokoti',4.0438,9.7431,'Est : Ndokoti et axe lourd'],['dla-palais-ndokoti','Rond-point Palais de justice (Ndokoti)',4.0461,9.7446,'Est : Ndokoti et axe lourd'],['dla-pk8','PK8',4.0470,9.7578,'Est : Ndokoti et axe lourd'],
+  ['dla-palmiers','Entrée Cité des Palmiers (Total)',4.0478,9.7616,'Est : Ndokoti et axe lourd'],['dla-pk9','PK9',4.0479,9.7665,'Est : Ndokoti et axe lourd'],['dla-pk10','PK10 (marché)',4.0490,9.7728,'Est : Ndokoti et axe lourd'],
+  ['dla-pk11','PK11',4.0540,9.7782,'Est : Ndokoti et axe lourd'],['dla-pk12','PK12 (marché)',4.0627,9.7862,'Est : Ndokoti et axe lourd'],['dla-pk13','PK13',4.0693,9.7915,'Est : Ndokoti et axe lourd'],
+  ['dla-pk14','PK14',4.0788,9.7938,'Est : Ndokoti et axe lourd'],['dla-ccc','Carrefour CCC',4.0336,9.7402,'Est : Ndokoti et axe lourd'],['dla-logbaba','Carrefour Tunnel Logbaba',4.0357,9.7520,'Est : Ndokoti et axe lourd'],
+  ['dla-nyalla','Carrefour Nyalla Rail',4.0347,9.7787,'Est : Ndokoti et axe lourd'],['dla-bonapriso','Bonapriso (Marché des Fleurs)',4.0250,9.6930,'Pénétrante Est'],['dla-mandela','Carrefour Nelson Mandela (Village)',4.0118,9.7323,'Pénétrante Est'],
+  ['dla-shell-village','Shell Village',4.0091,9.7410,'Pénétrante Est'],['dla-billes','Rond-point Entrée Billes',4.0086,9.7506,'Pénétrante Est'],['dla-borne10','Rond-point Tradex Borne 10',3.9991,9.7669,'Pénétrante Est'],
+  ['dla-yassa','Carrefour Yassa',4.0006,9.8053,'Pénétrante Est'],['dla-japoma','Stade de Japoma (entrée)',4.0076,9.8277,'Pénétrante Est'],['dla-dibamba','Pont sur la Dibamba',4.0014,9.8474,'Pénétrante Est'],
+  ['dla-dakar','Rond-point Dakar',4.0253,9.7352,'Sud'],['dla-brazzaville','Brazzaville',4.0234,9.7293,'Sud'],['dla-grand-mall','Douala Grand Mall (aéroport)',4.0229,9.7198,'Sud'],
+  ['dla-espoir','Carrefour Espoir',4.0230,9.7469,'Sud'],['dla-saint-nicolas','Carrefour Saint Nicolas',4.0203,9.7615,'Sud'],['dla-bonaberi','Bonabéri – Bonassama (mairie)',4.0699,9.6851,'Pénétrante Ouest'],
+  ['dla-garage','Carrefour de Garage',4.0719,9.6748,'Pénétrante Ouest'],['dla-foret-bar','Forêt Bar',4.0790,9.6665,'Pénétrante Ouest'],['dla-quatre-etages','Quatre Étages',4.0932,9.6585,'Pénétrante Ouest'],
+  ['dla-rail','Rail (marché)',4.0948,9.6472,'Pénétrante Ouest'],['dla-ndobo','Carrefour Ndobo',4.1010,9.6330,'Pénétrante Ouest'],['dla-mutzig','Carrefour Mutzig',4.1047,9.6184,'Pénétrante Ouest'],
+  ['dla-bekoko','Bekoko',4.1153,9.5790,'Pénétrante Ouest'],['dla-block7','Carrefour Block 7 (Bonabéri)',4.0775,9.6597,'Pénétrante Ouest'],['dla-alhadji','Carrefour Alhadji (Bonabéri)',4.0688,9.6564,'Pénétrante Ouest']
 ]}];
 const LIEUX = new Map();
 for (const c of CITES){ c.lieux = c.lieux.map(([id, nom, lat, lon, zone]) => ({id, nom, lat, lon, zone, cite:c})); for (const l of c.lieux) LIEUX.set(l.id, l); }
@@ -848,6 +860,7 @@ function majVille(){
   const c = compterVille(), p = [];
   if (c.bloque) p.push(pluriel(c.bloque, 'bloqué')); if (c.dense) p.push(pluriel(c.dense, 'dense'));
   document.getElementById('btnVille').textContent = '🚦 ' + CITE.nom + ' · ' + (p.length ? p.join(', ') : c.fluide ? 'ça roule' : 'trafic') + ' ▾';
+  document.getElementById('btnAutreVille').textContent = '⇄ ' + CITES.find(x => x !== CITE).nom;
   if (voileVille.classList.contains('montre')) listerLieux();
 }
 function listerLieux(){
@@ -865,6 +878,7 @@ function listerLieux(){
     || '<p style="color:var(--doux);font-size:14px">Aucun carrefour ne correspond.</p>';
 }
 document.getElementById('btnVille').onclick = () => { chercheLieu.value = ''; listerLieux(); voileVille.classList.add('montre'); };
+document.getElementById('btnAutreVille').onclick = () => choisirCite(CITES.find(x => x !== CITE), true);
 document.getElementById('fermerVille').onclick = () => voileVille.classList.remove('montre');
 voileVille.onclick = e => { if (e.target === voileVille) voileVille.classList.remove('montre'); };
 chercheLieu.oninput = listerLieux;
@@ -961,13 +975,21 @@ setInterval(rafraichir, 30000);
 
 /* Mise à jour : une appli installée reste souvent ouverte en arrière-plan sans jamais se recharger.
    À chaque retour au premier plan, on compare avec version.json et on recharge si une version plus récente est en ligne. */
-const VERSION = 10;
+const VERSION = 11;
 document.getElementById('version').textContent = 'Version ' + VERSION;
+badge.textContent += ' · v' + VERSION;
+/* Mise à jour forcée : on jette le service worker et ses caches, puis on recharge depuis le serveur. */
+async function forcerMaj(v){
+  try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch {}
+  try { for (const n of await caches.keys()) await caches.delete(n); } catch {}
+  location.replace(location.pathname + '?v=' + v);
+}
+document.getElementById('btnMaj').onclick = () => forcerMaj(Date.now());
 async function verifierVersion(){
   try {
     const v = (await (await fetch('version.json?t=' + Date.now(), {cache:'no-store'})).json()).v;
     let deja = null; try { deja = sessionStorage.getItem('rechargePour'); } catch {}
-    if (v > VERSION && deja !== String(v)){ try { sessionStorage.setItem('rechargePour', String(v)); } catch {} location.reload(); }
+    if (v > VERSION && deja !== String(v)){ try { sessionStorage.setItem('rechargePour', String(v)); } catch {} forcerMaj(v); }
   } catch {}
 }
 verifierVersion();
