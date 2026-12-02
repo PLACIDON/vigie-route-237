@@ -63,6 +63,7 @@ button{font:inherit;cursor:pointer;border:0}
 #feuille h2{margin:0 0 12px;font-size:17px}
 #types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #types button{background:var(--fond);border:2px solid var(--bord);border-radius:16px;padding:16px 8px;font-weight:700;font-size:15px;color:var(--texte)}
+#types button:last-child:nth-child(odd){grid-column:1 / -1}
 #types button span{display:block;font-size:34px;margin-bottom:4px}
 #annuler{width:100%;margin-top:12px;padding:14px;border-radius:14px;background:transparent;color:var(--doux);font-weight:700}
 
@@ -126,7 +127,7 @@ button{font:inherit;cursor:pointer;border:0}
 <section class="plein" id="accueil">
   <div class="boite">
     <h2>Vigie Route 237</h2>
-    <p>Les conducteurs de l'axe Yaoundé–Douala se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, accidents, obstacles, chaussée dégradée.</p>
+    <p>Les conducteurs de l'axe Yaoundé–Douala se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, bouchons, accidents, obstacles, chaussée dégradée.</p>
     <ul>
       <li><b>Sécurité d'abord.</b> Ne manipulez pas le téléphone en conduisant : confiez-le au passager ou fixez-le sur un support. Les alertes sont aussi vocales.</li>
       <li><b>Votre position</b> sert uniquement à vous alerter et à placer vos signalements. Vos trajets ne sont ni enregistrés ni transmis.</li>
@@ -151,6 +152,7 @@ const enLigne = () => !!(SRV.url && SRV.cle);
 
 const TYPES = {
   radar:    {nom:'Contrôle de vitesse', voix:'contrôle de vitesse',  ico:'📷', coul:'#d7263d', duree:120},
+  bouchon:  {nom:'Bouchon',             voix:'bouchon',              ico:'🚗', coul:'#b8860b', duree:90},
   accident: {nom:'Accident',            voix:'accident',             ico:'⚠️', coul:'#f08700', duree:180},
   obstacle: {nom:'Obstacle sur la voie',voix:'obstacle sur la voie', ico:'🚧', coul:'#7a4fd0', duree:360},
   chaussee: {nom:'Chaussée dégradée',   voix:'chaussée dégradée',    ico:'🕳️', coul:'#5b6770', duree:4320}
@@ -205,7 +207,7 @@ async function rpc(fn, args){
 function semerDemo(){
   if (DB.seme) return;
   const n = Date.now();
-  DB.alertes = [[0.03,'radar'],[0.07,'obstacle'],[0.12,'accident'],[0.5,'chaussee']].map(([k, type], i) => {
+  DB.alertes = [[0.03,'radar'],[0.07,'obstacle'],[0.12,'accident'],[0.17,'bouchon'],[0.5,'chaussee']].map(([k, type], i) => {
     const p = pointN3(LONGUEUR_N3 * k);
     return {id:'ex' + i, type, lat:arrondi(p.lat), lon:arrondi(p.lon), cap:Math.round(p.cap), t:n - 12 * 60000, exp:n + TYPES[type].duree * 60000, oui:1 + i % 2, non:0, exemple:true};
   });

@@ -11,7 +11,7 @@ create table if not exists public.alertes_route (
   id         bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
   expire_at  timestamptz not null,
-  type       text not null check (type in ('radar', 'accident', 'obstacle', 'chaussee')),
+  type       text not null check (type in ('radar', 'bouchon', 'accident', 'obstacle', 'chaussee')),
   lat        double precision not null,   -- arrondie à 0,005° : c'est une zone, pas un point exact
   lon        double precision not null,
   cap        smallint,                    -- sens de circulation du déclarant, en degrés (peut être nul)
@@ -44,6 +44,7 @@ immutable
 as $$
   select case p_type
     when 'radar'    then interval '2 hours'
+    when 'bouchon'  then interval '90 minutes'
     when 'accident' then interval '3 hours'
     when 'obstacle' then interval '6 hours'
     else                 interval '3 days'
@@ -62,7 +63,7 @@ declare
   v_lon double precision;
   v_id  bigint;
 begin
-  if p_type is null or p_type not in ('radar', 'accident', 'obstacle', 'chaussee')
+  if p_type is null or p_type not in ('radar', 'bouchon', 'accident', 'obstacle', 'chaussee')
      or p_lat is null or p_lat not between 1.5 and 13.2      -- emprise du Cameroun
      or p_lon is null or p_lon not between 8.3 and 16.3
      or (p_cap is not null and p_cap not between 0 and 360)
