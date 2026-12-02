@@ -117,9 +117,21 @@ button{font:inherit;cursor:pointer;border:0}
 .pastille.petite{width:26px;height:26px;font-size:13px}
 
 /* Feuilles (choix du type, choix de l'axe, trajet, ville) */
-#voile,#voileAxes,#voileTrajet,#voileVille,#voileLieu{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
+#voile,#voileAxes,#voileTrajet,#voileVille,#voileLieu,#voileProp{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
 #voileLieu{z-index:910}
-#voile.montre,#voileAxes.montre,#voileTrajet.montre,#voileVille.montre,#voileLieu.montre{display:flex}
+#voileProp{z-index:920}
+#feuilleProp{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+#feuilleProp h2{margin:0 0 6px;font-size:17px}
+#feuilleProp p{margin:0 0 10px;font-size:13.5px;color:var(--doux)}
+#feuilleProp input[type=text]{width:100%;padding:12px 14px;border:2px solid var(--bord);border-radius:12px;background:var(--fond);color:var(--texte);font:inherit;font-size:15px}
+#ouProp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#ouProp button{padding:10px 6px;border-radius:12px;background:var(--fond);border:2px solid var(--bord);font-weight:700;font-size:13px;color:var(--texte)}
+#ouProp button.choisi{background:var(--marine);border-color:var(--marine);color:#fff}
+#ouProp button:disabled{opacity:.45}
+#envoyerProp{background:var(--marine);color:#fff}
+#fermerProp{background:var(--fond);color:var(--doux);border:2px solid var(--bord)}
+.lienDoux{display:block;width:100%;margin-top:8px;padding:8px;background:transparent;color:var(--marine);font-weight:700;font-size:13.5px;text-decoration:underline}
+#voile.montre,#voileAxes.montre,#voileTrajet.montre,#voileVille.montre,#voileLieu.montre,#voileProp.montre{display:flex}
 #feuille,#feuilleAxes,#feuilleTrajet,#feuilleVille,#feuilleLieu{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
 #feuille h2,#feuilleAxes h2,#feuilleTrajet h2,#feuilleVille h2,#feuilleLieu h2{margin:0 0 12px;font-size:17px}
 #types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -197,6 +209,8 @@ button{font:inherit;cursor:pointer;border:0}
     <p id="resumeVille"></p>
     <input id="chercheLieu" type="search" placeholder="Chercher un carrefour…" autocomplete="off">
     <div id="listeLieux"></div>
+    <button class="lienDoux" id="btnManquant">＋ Un carrefour manque ? Ajoutez-le</button>
+    <button class="lienDoux" id="btnMesProps" hidden></button>
     <div class="deux">
       <button id="partagerVille">Partager sur WhatsApp</button>
       <button id="fermerVille">Fermer</button>
@@ -215,6 +229,24 @@ button{font:inherit;cursor:pointer;border:0}
     <div class="deux">
       <button id="voirLieu">Voir sur la carte</button>
       <button id="fermerLieu">Retour</button>
+    </div>
+    <button class="lienDoux" id="btnFaux">Nom ou emplacement faux ? Corrigez-le</button>
+  </div>
+</div>
+
+<div id="voileProp">
+  <div id="feuilleProp">
+    <h2 id="titreProp"></h2>
+    <p id="aideProp"></p>
+    <div class="etiquette">Nom du carrefour ou de la rue</div>
+    <input type="text" id="nomProp" maxlength="60" autocomplete="off" placeholder="Ex. Carrefour Agip">
+    <div class="etiquette">Où se trouve-t-il ?</div>
+    <div id="ouProp"><button data-ou="garder" style="grid-column:1/-1">✔ L'emplacement actuel est bon</button><button data-ou="gps">📍 Là où je suis</button><button data-ou="carte">🗺️ Au centre de la carte</button></div>
+    <div class="etiquette">Précision (facultatif)</div>
+    <input type="text" id="noteProp" maxlength="140" autocomplete="off" placeholder="Ex. entre PK13 et la station Total">
+    <div class="deux" style="margin-top:12px">
+      <button id="envoyerProp">Enregistrer</button>
+      <button id="fermerProp">Annuler</button>
     </div>
   </div>
 </div>
@@ -366,6 +398,17 @@ const AXES = [
 let DB = {};
 try { DB = JSON.parse(localStorage.getItem('vigie237') || '{}') || {}; } catch { DB = {}; }
 const sauver = () => { try { localStorage.setItem('vigie237', JSON.stringify(DB)); } catch {} };
+/* Carrefours ajoutés ou corrigés par l'utilisateur : utilisables tout de suite sur cet appareil, et proposés à la base commune. */
+if (!Array.isArray(DB.ajouts)) DB.ajouts = [];
+if (!DB.corrections) DB.corrections = {};
+if (!Array.isArray(DB.props)) DB.props = [];
+function ajouterLieu(x){
+  const c = CITES.find(v => v.id === x.cite); if (!c || LIEUX.has(x.id)) return null;
+  const l = {id:x.id, nom:x.nom, lat:x.lat, lon:x.lon, zone:'Ajouté par vous', cite:c};
+  c.lieux.push(l); LIEUX.set(l.id, l); return l;
+}
+DB.ajouts.forEach(ajouterLieu);
+for (const [id, c] of Object.entries(DB.corrections)){ const l = LIEUX.get(id); if (l){ l.nom = c.nom; l.lat = c.lat; l.lon = c.lon; } }
 if (!DB.appareil) { const a = new Uint8Array(16); crypto.getRandomValues(a); DB.appareil = [...a].map(x => x.toString(16).padStart(2,'0')).join(''); sauver(); }
 
 /* ---------- Géométrie ---------- */
@@ -511,7 +554,7 @@ function dessiner(){
       .bindPopup('<b>' + t.nom + '</b><br>Signalé ' + ageTexte(a.age) + '<br>' + a.oui + ' confirmation' + (a.oui > 1 ? 's' : '') + (a.exemple ? '<br><i>Exemple de démonstration</i>' : ''));
   }
 }
-function recevoir(liste){ alertes = liste; for (const a of alertes) a._ax = a.lieu ? null : axeProche(a); }
+function recevoir(liste){ alertes = liste.filter(a => !a.lieu || LIEUX.has(a.lieu)); for (const a of alertes) a._ax = a.lieu ? null : axeProche(a); }
 async function rafraichir(){
   try { recevoir(await charger()); dessiner(); majAxe(); majVille(); verifier(); }
   catch { toast('Réseau indisponible — dernières zones connues'); }
@@ -926,6 +969,64 @@ document.getElementById('voirLieu').onclick = () => {
   voileLieu.classList.remove('montre'); voileVille.classList.remove('montre');
   suivre = false; carte.setView([lieuOuvert.lat, lieuOuvert.lon], 16);
 };
+/* Nourrir la base : l'utilisateur ajoute un carrefour manquant, ou corrige le nom ou l'emplacement d'un carrefour existant. */
+const voileProp = document.getElementById('voileProp'), nomProp = document.getElementById('nomProp'), noteProp = document.getElementById('noteProp');
+let propLieu = null, propOu = 'gps';
+function choisirOu(ou){ propOu = ou; document.querySelectorAll('#ouProp button').forEach(b => b.classList.toggle('choisi', b.dataset.ou === ou)); }
+function ouvrirProp(l){
+  propLieu = l || null;
+  document.getElementById('titreProp').textContent = l ? 'Corriger « ' + l.nom + ' »' : 'Ajouter un carrefour à ' + CITE.nom;
+  document.getElementById('aideProp').textContent = (l ? 'Corrigez le nom, l\'emplacement, ou les deux.' : 'Il apparaîtra tout de suite dans votre liste.')
+    + ' Pour le placer sans être sur place : fermez, amenez l\'endroit au centre de la carte, puis revenez ici.';
+  nomProp.value = l ? l.nom : chercheLieu.value.trim(); noteProp.value = '';
+  const ici = !!moi && dist(moi, {lat:CITE.centre[0], lon:CITE.centre[1]}) < 40000;
+  document.querySelector('#ouProp [data-ou=gps]').disabled = !ici;
+  document.querySelector('#ouProp [data-ou=garder]').hidden = !l;
+  choisirOu(l ? 'garder' : ici ? 'gps' : 'carte');
+  voileProp.classList.add('montre');
+}
+function majMesProps(){
+  const b = document.getElementById('btnMesProps'); b.hidden = !DB.props.length;
+  b.textContent = 'Envoyer mes ' + DB.props.length + ' proposition' + (DB.props.length > 1 ? 's' : '') + ' à l\'équipe (WhatsApp)';
+}
+document.getElementById('ouProp').onclick = e => { const b = e.target.closest('button[data-ou]'); if (b && !b.disabled) choisirOu(b.dataset.ou); };
+document.getElementById('btnManquant').onclick = () => ouvrirProp(null);
+document.getElementById('btnFaux').onclick = () => ouvrirProp(lieuOuvert);
+document.getElementById('fermerProp').onclick = () => voileProp.classList.remove('montre');
+voileProp.onclick = e => { if (e.target === voileProp) voileProp.classList.remove('montre'); };
+document.getElementById('envoyerProp').onclick = () => {
+  const nom = nomProp.value.trim().replace(/\s+/g, ' ');
+  if (nom.length < 2) return toast('Donnez un nom au carrefour');
+  if (DB.props.filter(p => Date.now() - p.quand < 86400000).length >= 20) return toast('Trop de propositions aujourd\'hui');
+  const c = carte.getCenter(), pos = propOu === 'garder' && propLieu ? propLieu : propOu === 'gps' && moi ? moi : {lat:c.lat, lon:c.lng};
+  const lat = +pos.lat.toFixed(5), lon = +pos.lon.toFixed(5);
+  if (dist({lat, lon}, {lat:CITE.centre[0], lon:CITE.centre[1]}) > 40000) return toast('Cet endroit est hors de ' + CITE.nom);
+  const p = {genre:propLieu ? 'correction' : 'ajout', lieu:propLieu ? propLieu.id : null, nom, note:noteProp.value.trim(), lat, lon, cite:CITE.id, quand:Date.now()};
+  if (propLieu){
+    propLieu.nom = nom; propLieu.lat = lat; propLieu.lon = lon;
+    const aj = DB.ajouts.find(x => x.id === propLieu.id);
+    if (aj){ aj.nom = nom; aj.lat = lat; aj.lon = lon; } else DB.corrections[propLieu.id] = {nom, lat, lon};
+  } else {
+    const a = new Uint8Array(4); crypto.getRandomValues(a);
+    const x = {id:'x-' + CITE.id + '-' + [...a].map(v => v.toString(16).padStart(2, '0')).join(''), nom, lat, lon, cite:CITE.id};
+    DB.ajouts.push(x); p.lieu = x.id; ajouterLieu(x);
+  }
+  DB.props.push(p); sauver();
+  if (enLigne()) rpc('proposer_lieu', {p_genre:p.genre, p_lieu:p.lieu, p_nom:p.nom, p_note:p.note || null, p_lat:lat, p_lon:lon, p_ville:p.cite, p_appareil:DB.appareil}).catch(() => {});
+  voileProp.classList.remove('montre');
+  const id = p.lieu; chercheLieu.value = ''; dessiner(); listerLieux(); majMesProps();
+  toast(p.genre === 'ajout' ? 'Merci ! « ' + nom + ' » est ajouté à votre liste' : 'Merci ! Correction enregistrée');
+  if (p.genre === 'ajout') ouvrirLieu(id); else document.getElementById('titreLieu').textContent = nom;
+};
+/* En attendant la base commune, les propositions partent par WhatsApp : l'utilisateur choisit le destinataire et valide l'envoi. */
+document.getElementById('btnMesProps').onclick = () => {
+  const txt = '📍 Vigie Route 237 – carrefours à ajouter ou corriger\n'
+    + DB.props.map(p => (p.genre === 'ajout' ? '＋ ' : '✎ ') + p.nom + ' (' + (CITES.find(c => c.id === p.cite) || {}).nom + ') : ' + p.lat + ', ' + p.lon + (p.note ? ' – ' + p.note : '')
+      + '\n  https://www.openstreetmap.org/?mlat=' + p.lat + '&mlon=' + p.lon + '#map=17/' + p.lat + '/' + p.lon).join('\n');
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+};
+majMesProps();
+
 /* Résumé prêt à envoyer dans un groupe : c'est l'utilisateur qui choisit le destinataire et valide l'envoi dans WhatsApp. */
 document.getElementById('partagerVille').onclick = () => {
   const l = alertes.filter(a => a.lieu && !a.exemple && lieuDe(a.lieu).cite === CITE).sort((u, v) => RANG[u.type] - RANG[v.type]);
@@ -975,7 +1076,7 @@ setInterval(rafraichir, 30000);
 
 /* Mise à jour : une appli installée reste souvent ouverte en arrière-plan sans jamais se recharger.
    À chaque retour au premier plan, on compare avec version.json et on recharge si une version plus récente est en ligne. */
-const VERSION = 11;
+const VERSION = 12;
 document.getElementById('version').textContent = 'Version ' + VERSION;
 badge.textContent += ' · v' + VERSION;
 /* Mise à jour forcée : on jette le service worker et ses caches, puis on recharge depuis le serveur. */

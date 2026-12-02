@@ -205,3 +205,51 @@ grant execute on function public.zones_actives() to anon, authenticated;
 revoke all on function public.signaler_lieu(text, text, text, double precision, double precision, text) from public;
 grant execute on function public.signaler_lieu(text, text, text, double precision, double precision, text) to anon, authenticated;
 grant execute on function public.voter_route(bigint, boolean, text) to anon, authenticated;
+
+-- Propositions des utilisateurs : carrefour manquant ('ajout') ou nom/emplacement faux ('correction').
+-- Elles ne modifient rien automatiquement : elles se lisent dans Supabase > Table Editor > propositions_lieu,
+-- et les bonnes sont ensuite intégrées à la liste des carrefours de l'application.
+create table if not exists public.propositions_lieu (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  genre      text not null check (genre in ('ajout', 'correction')),
+  lieu       text not null,
+  nom        text not null,
+  note       text,
+  lat        double precision not null,
+  lon        double precision not null,
+  ville      text not null,
+  appareil   text not null,
+  traitee    boolean not null default false
+);
+alter table public.propositions_lieu enable row level security;
+revoke all on public.propositions_lieu from anon, authenticated;
+
+-- Renvoie 'ok', 'trop' ou 'invalide'. Vingt propositions par jour au plus pour un même appareil.
+create or replace function public.proposer_lieu(p_genre text, p_lieu text, p_nom text, p_note text, p_lat double precision, p_lon double precision, p_ville text, p_appareil text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_genre is null or p_genre not in ('ajout', 'correction')
+     or p_lieu is null or p_lieu !~ '^[a-z0-9-]{2,40}$'
+     or p_nom is null or char_length(btrim(p_nom)) not between 2 and 60
+     or (p_note is not null and char_length(p_note) > 140)
+     or p_lat is null or p_lat not between 1.5 and 13.2
+     or p_lon is null or p_lon not between 8.3 and 16.3
+     or p_ville is null or p_ville !~ '^[a-z]{2,10}$'
+     or p_appareil is null or char_length(p_appareil) not between 16 and 64 then
+    return 'invalide';
+  end if;
+  if (select count(*) from propositions_lieu where appareil = p_appareil and created_at > now() - interval '1 day') >= 20 then
+    return 'trop';
+  end if;
+  insert into propositions_lieu (genre, lieu, nom, note, lat, lon, ville, appareil)
+  values (p_genre, p_lieu, btrim(p_nom), nullif(btrim(p_note), ''), p_lat, p_lon, p_ville, p_appareil);
+  return 'ok';
+end;
+$$;
+revoke all on function public.proposer_lieu(text, text, text, text, double precision, double precision, text, text) from public;
+grant execute on function public.proposer_lieu(text, text, text, text, double precision, double precision, text, text) to anon, authenticated;
