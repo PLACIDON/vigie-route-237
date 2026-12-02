@@ -1,7 +1,7 @@
 // Mode hors ligne : réseau d'abord, cache en secours. Les tuiles de carte ne sont pas mises en cache.
-const CACHE = 'vigie-route-v1';
+const CACHE = 'vigie-route-v2';
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'manifest.json', 'icon.svg'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'traces.js', 'manifest.json', 'icon.svg'])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

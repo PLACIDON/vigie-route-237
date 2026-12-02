@@ -200,6 +200,7 @@ button{font:inherit;cursor:pointer;border:0}
 </section>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="traces.js"></script>
 <script>
 /* ============================================================
    Vigie Route 237 — prototype
@@ -221,18 +222,18 @@ const DIST_ALERTE = 2000;    // distance de déclenchement de l'alerte (m)
 const DIST_QUESTION = 500;   // distance à laquelle on demande « toujours là ? » (m)
 const PAS = 0.005;           // arrondi des positions signalées (≈ 500 m)
 
-/* Axes couverts : tracés simplifiés (repère visuel, rattachement des zones à un axe, simulation).
+/* Axes couverts : tracés réels chargés depuis traces.js (repère visuel, rattachement des zones à un axe, trajets, simulation).
    Les alertes, elles, ne dépendent que du GPS : elles fonctionnent partout, même hors de ces axes.
-   Pour ajouter un axe, il suffit d'ajouter une ligne ici. */
+   Pour ajouter un axe : l'ajouter dans outils/traces.mjs, régénérer traces.js, puis ajouter une ligne ici. */
 const AXES = [
-  {id:'n3',  route:'N3',  nom:'Yaoundé – Douala',             de:'Yaoundé',    pts:[[3.848,11.502],[3.783,11.383],[3.817,11.150],[3.883,10.850],[3.850,10.517],[3.800,10.133],[3.990,9.830],[4.050,9.770]]},
+  {id:'n3',  route:'N3',  nom:'Yaoundé – Douala',             de:'Yaoundé',    pts:TRACES.n3},
   /* Autoroute A1, section ouverte : tracé réel tiré d'OpenStreetMap (© contributeurs OpenStreetMap), simplifié. */
   {id:'a1',  route:'A1',  nom:'Autoroute Yaoundé – Bibodi',   de:'Yaoundé',    pts:[[3.871,11.410],[3.873,11.370],[3.888,11.344],[3.897,11.311],[3.888,11.276],[3.895,11.249],[3.901,11.223],[3.898,11.190],[3.895,11.161],[3.893,11.130],[3.892,11.100],[3.907,11.071],[3.920,11.038],[3.941,11.010],[3.944,10.982],[3.940,10.946],[3.948,10.919],[3.953,10.901]]},
-  {id:'n4',  route:'N4',  nom:'Yaoundé – Bafoussam',         de:'Yaoundé',    pts:[[3.848,11.502],[4.167,11.533],[4.380,11.270],[4.750,11.230],[4.767,10.833],[4.883,10.800],[4.967,10.700],[5.150,10.517],[5.350,10.417],[5.478,10.418]]},
-  {id:'n5',  route:'N5',  nom:'Douala – Bafoussam',           de:'Douala',     pts:[[4.050,9.770],[4.117,9.583],[4.500,9.567],[4.717,9.733],[4.950,9.933],[5.117,9.950],[5.167,10.017],[5.150,10.183],[5.317,10.267],[5.478,10.418]]},
-  {id:'n10', route:'N10', nom:'Yaoundé – Bertoua',           de:'Yaoundé',    pts:[[3.848,11.502],[3.900,12.520],[3.983,13.183],[4.233,13.450],[4.578,13.685]]},
-  {id:'n1s', route:'N1',  nom:'Bertoua – Ngaoundéré',         de:'Bertoua',    pts:[[4.578,13.685],[5.600,14.083],[5.883,14.550],[6.517,14.300],[7.317,13.583]]},
-  {id:'n1n', route:'N1',  nom:'Ngaoundéré – Garoua – Maroua', de:'Ngaoundéré', pts:[[7.317,13.583],[7.850,13.600],[8.530,13.570],[9.300,13.400],[9.760,13.960],[10.590,14.320]]}
+  {id:'n4',  route:'N4',  nom:'Yaoundé – Bafoussam',         de:'Yaoundé',    pts:TRACES.n4},
+  {id:'n5',  route:'N5',  nom:'Douala – Bafoussam',           de:'Douala',     pts:TRACES.n5},
+  {id:'n10', route:'N10', nom:'Yaoundé – Bertoua',           de:'Yaoundé',    pts:TRACES.n10},
+  {id:'n1s', route:'N1',  nom:'Bertoua – Ngaoundéré',         de:'Bertoua',    pts:TRACES.n1s},
+  {id:'n1n', route:'N1',  nom:'Ngaoundéré – Garoua – Maroua', de:'Ngaoundéré', pts:TRACES.n1n}
 ];
 
 /* ---------- Stockage local ---------- */
@@ -261,6 +262,8 @@ function preparer(ax){
   ax.troncons = ax.pts.slice(1).map((p, i) => { const a = {lat:ax.pts[i][0], lon:ax.pts[i][1]}, b = {lat:p[0], lon:p[1]}; return {a, b, l:dist(a, b), c:cap(a, b)}; });
   ax.cumul = [0]; for (const t of ax.troncons) ax.cumul.push(ax.cumul[ax.cumul.length - 1] + t.l);
   ax.longueur = ax.cumul[ax.cumul.length - 1];
+  const la = ax.pts.map(p => p[0]), lo = ax.pts.map(p => p[1]);   // emprise, pour écarter vite les points lointains
+  ax.bb = [Math.min(...la) - .05, Math.max(...la) + .05, Math.min(...lo) - .05, Math.max(...lo) + .05];
   return ax;
 }
 AXES.forEach(preparer);
@@ -285,10 +288,14 @@ function projeter(ax, p){
   }
   return mieux;
 }
-/* Axe le plus proche d'un point, s'il est à moins de 10 km (les tracés sont simplifiés). */
+/* Axe le plus proche d'un point, s'il est à moins de 3 km (les zones sont arrondies à 500 m près). */
+const HORS_AXE = 3000;
 function axeProche(p){
   let m = null;
-  for (const ax of AXES){ const r = projeter(ax, p); if (r.d < 10000 && (!m || r.d < m.d)) m = {ax, d:r.d, pk:r.pk}; }
+  for (const ax of AXES){
+    if (p.lat < ax.bb[0] || p.lat > ax.bb[1] || p.lon < ax.bb[2] || p.lon > ax.bb[3]) continue;
+    const r = projeter(ax, p); if (r.d < HORS_AXE && (!m || r.d < m.d)) m = {ax, d:r.d, pk:r.pk};
+  }
   return m;
 }
 
@@ -402,14 +409,14 @@ document.getElementById('listeAxes').onclick = e => {
 };
 
 /* ---------- Mon trajet : départ, arrivée, zones rencontrées dans le sens de la marche ---------- */
-const VILLES = [['Douala',4.050,9.770],['Edéa',3.800,10.133],['Pouma',3.850,10.517],['Boumnyebel',3.883,10.850],['Mbankomo',3.783,11.383],['Yaoundé',3.848,11.502],
+const VILLES = [['Douala',4.050,9.700],['Edéa',3.800,10.133],['Pouma',3.850,10.517],['Boumnyebel',3.883,10.850],['Mbankomo',3.783,11.383],['Yaoundé',3.866,11.517],
   ['Autoroute A1 – entrée Nkolbisson',3.871,11.410],['Autoroute A1 – sortie Bibodi',3.953,10.901],
   ['Obala',4.167,11.533],['Bafia',4.750,11.230],['Makénéné',4.883,10.800],['Tonga',4.967,10.700],['Bangangté',5.150,10.517],['Bafoussam',5.478,10.418],
   ['Mbanga',4.500,9.567],['Loum',4.717,9.733],['Nkongsamba',4.950,9.933],['Melong',5.117,9.950],['Bafang',5.150,10.183],
   ['Ayos',3.900,12.520],['Abong-Mbang',3.983,13.183],['Doumé',4.233,13.450],['Bertoua',4.578,13.685],
-  ['Bétaré-Oya',5.600,14.083],['Garoua-Boulaï',5.883,14.550],['Meiganga',6.517,14.300],['Ngaoundéré',7.317,13.583],
+  ['Garoua-Boulaï',5.883,14.550],['Meiganga',6.517,14.300],['Ngaoundéré',7.317,13.583],
   ['Garoua',9.300,13.400],['Figuil',9.760,13.960],['Maroua',10.590,14.320]].map(([nom, lat, lon]) => ({nom, lat, lon}));
-for (const v of VILLES){ v.sur = []; for (const ax of AXES){ const r = projeter(ax, v); if (r.d < 3000) v.sur.push({ax, pk:r.pk}); } }
+for (const v of VILLES){ v.sur = []; for (const ax of AXES){ const r = projeter(ax, v); if (r.d < 5000) v.sur.push({ax, pk:r.pk}); } }
 const ville = nom => VILLES.find(v => v.nom === nom);
 /* Raccordements de l'autoroute au reste du réseau (approximés par une ligne droite). */
 const LIAISONS = [['Yaoundé','Autoroute A1 – entrée Nkolbisson'],['Autoroute A1 – sortie Bibodi','Boumnyebel']];
@@ -484,7 +491,7 @@ function maProgression(){
   for (const g of trajet.legs){
     if (!g.ax) continue;
     const r = projeter(g.ax, moi), lo = Math.min(g.de, g.a), hi = Math.max(g.de, g.a);
-    if (r.d < 10000 && r.pk >= lo - 2000 && r.pk <= hi + 2000 && (!m || r.d < m.ecart)) m = {ecart:r.d, d:g.debut + Math.abs(Math.max(lo, Math.min(hi, r.pk)) - g.de)};
+    if (r.d < HORS_AXE && r.pk >= lo - 2000 && r.pk <= hi + 2000 && (!m || r.d < m.ecart)) m = {ecart:r.d, d:g.debut + Math.abs(Math.max(lo, Math.min(hi, r.pk)) - g.de)};
   }
   return m && m.d;
 }
@@ -515,7 +522,7 @@ function resumerTrajet(){
   const z = zonesTrajet(), axes = [...new Set(trajet.legs.filter(g => g.ax).map(g => g.ax.route))].join(' + ');
   r.innerHTML = '<p class="total"><b>≈ ' + km(trajet.longueur) + '</b> par ' + axes + ' · ' + (z.length ? pluriel(z.length, 'zone') + ' sur votre trajet' : 'aucune zone signalée') + '</p>'
     + z.map(x => '<span class="lz">' + TYPES[x.z.type].ico + ' <b>' + TYPES[x.z.type].nom + '</b> à ' + km(x.d) + ' du départ · ' + ageTexte(x.z.age) + '</span>').join('')
-    + '<p class="note">Distances approximatives. Les alertes vocales fonctionnent aussi hors de ce trajet.</p>';
+    + '<p class="note">Distances calculées sur le tracé réel des routes. Les alertes vocales fonctionnent aussi hors de ce trajet.</p>';
 }
 function choisirTrajet(){ definirTrajet(selDe.value, selA.value, optA1.checked); resumerTrajet(); }
 selDe.onchange = selA.onchange = optA1.onchange = choisirTrajet;
