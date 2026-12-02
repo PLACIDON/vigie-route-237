@@ -188,7 +188,9 @@ const PAS = 0.005;           // arrondi des positions signalées (≈ 500 m)
    Pour ajouter un axe, il suffit d'ajouter une ligne ici. */
 const AXES = [
   {id:'n3',  route:'N3',  nom:'Yaoundé – Douala',             de:'Yaoundé',    pts:[[3.848,11.502],[3.783,11.383],[3.817,11.150],[3.883,10.850],[3.850,10.517],[3.800,10.133],[3.990,9.830],[4.050,9.770]]},
-  {id:'n4',  route:'N4',  nom:'Yaoundé – Bafoussam',          de:'Yaoundé',    pts:[[3.848,11.502],[4.167,11.533],[4.380,11.270],[4.750,11.230],[4.767,10.833],[4.883,10.800],[4.967,10.700],[5.150,10.517],[5.350,10.417],[5.478,10.418]]},
+  /* Autoroute A1, section ouverte : tracé réel tiré d'OpenStreetMap (© contributeurs OpenStreetMap), simplifié. */
+  {id:'a1',  route:'A1',  nom:'Autoroute Yaoundé – Bibodi',   de:'Yaoundé',    pts:[[3.871,11.410],[3.873,11.370],[3.888,11.344],[3.897,11.311],[3.888,11.276],[3.895,11.249],[3.901,11.223],[3.898,11.190],[3.895,11.161],[3.893,11.130],[3.892,11.100],[3.907,11.071],[3.920,11.038],[3.941,11.010],[3.944,10.982],[3.940,10.946],[3.948,10.919],[3.953,10.901]]},
+  {id:'n4',  route:'N4',  nom:'Yaoundé – Bafoussam',         de:'Yaoundé',    pts:[[3.848,11.502],[4.167,11.533],[4.380,11.270],[4.750,11.230],[4.767,10.833],[4.883,10.800],[4.967,10.700],[5.150,10.517],[5.350,10.417],[5.478,10.418]]},
   {id:'n10', route:'N10', nom:'Yaoundé – Bertoua',            de:'Yaoundé',    pts:[[3.848,11.502],[3.900,12.520],[3.983,13.183],[4.233,13.450],[4.578,13.685]]},
   {id:'n1s', route:'N1',  nom:'Bertoua – Ngaoundéré',         de:'Bertoua',    pts:[[4.578,13.685],[5.600,14.083],[5.883,14.550],[6.517,14.300],[7.317,13.583]]},
   {id:'n1n', route:'N1',  nom:'Ngaoundéré – Garoua – Maroua', de:'Ngaoundéré', pts:[[7.317,13.583],[7.850,13.600],[8.530,13.570],[9.300,13.400],[9.760,13.960],[10.590,14.320]]}
@@ -256,15 +258,16 @@ async function rpc(fn, args){
   return r.json();
 }
 function semerDemo(){
-  if (DB.seme === 2) return;
+  /* Les exemples sont recréés à chaque lancement et à chaque simulation : sinon ils expirent et la démo reste vide. */
   const n = Date.now();
-  const exemples = [[0,0.03,'radar'],[0,0.07,'obstacle'],[0,0.12,'accident'],[0,0.17,'bouchon'],[0,0.5,'chaussee'],
-                    [1,0.04,'radar'],[1,0.45,'bouchon'],[2,0.05,'chaussee'],[2,0.6,'accident'],[3,0.3,'obstacle'],[4,0.5,'radar']];
+  const exemples = [['n3',0.03,'radar'],['n3',0.07,'obstacle'],['n3',0.12,'accident'],['n3',0.17,'bouchon'],['n3',0.5,'chaussee'],
+                    ['a1',0.15,'radar'],['a1',0.6,'accident'],['n4',0.04,'radar'],['n4',0.45,'bouchon'],
+                    ['n10',0.05,'chaussee'],['n10',0.6,'accident'],['n1s',0.3,'obstacle'],['n1n',0.5,'radar']];
   DB.alertes = (DB.alertes || []).filter(a => !a.exemple).concat(exemples.map(([x, k, type], i) => {
-    const p = pointAxe(AXES[x], AXES[x].longueur * k);
+    const ax = AXES.find(a => a.id === x), p = pointAxe(ax, ax.longueur * k);
     return {id:'ex' + i, type, lat:arrondi(p.lat), lon:arrondi(p.lon), cap:Math.round(p.cap), t:n - 12 * 60000, exp:n + TYPES[type].duree * 60000, oui:1 + i % 2, non:0, exemple:true};
   }));
-  DB.seme = 2; sauver();
+  sauver();
 }
 async function charger(){
   if (enLigne()) return (await rpc('zones_actives', {})).filter(a => TYPES[a.type]);
@@ -385,6 +388,7 @@ function basculerSimu(){
   if (simu){ clearInterval(simu); simu = null; b.classList.remove('actif'); b.textContent = '▶'; toast('Simulation arrêtée'); return; }
   const ax = AXES.find(a => a.id === DB.axe) || AXES[0];   // l'axe choisi, sinon Yaoundé – Douala
   simuM = 0; vus.clear(); fermerBandeau(); suivre = true; moi = null;
+  if (!enLigne()){ semerDemo(); rafraichir(); }
   b.classList.add('actif'); b.textContent = '■'; toast('Simulation accélérée : ' + ax.nom);
   simu = setInterval(() => {
     simuM += 100;
