@@ -4,6 +4,7 @@
 --
 -- Principe : l'application n'a aucun accès direct aux tables. Elle passe par trois fonctions :
 --   signaler_route(...)  enregistre une zone (position arrondie à ~500 m), avec des limites anti-abus ;
+--   signaler_lieu(...)   en ville, enregistre l'état d'un carrefour (fluide, dense, bloqué) ;
 --   zones_actives()      renvoie les zones non expirées, sans aucun identifiant d'appareil ;
 --   voter_route(...)     « toujours là » prolonge la zone, deux « plus là » la suppriment.
 
@@ -11,14 +12,17 @@ create table if not exists public.alertes_route (
   id         bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
   expire_at  timestamptz not null,
-  type       text not null check (type in ('radar', 'bouchon', 'accident', 'obstacle', 'chaussee')),
+  type       text not null check (type in ('radar', 'bouchon', 'accident', 'obstacle', 'chaussee', 'bloque', 'dense', 'fluide')),
   lat        double precision not null,   -- arrondie à 0,005° : c'est une zone, pas un point exact
   lon        double precision not null,
   cap        smallint,                    -- sens de circulation du déclarant, en degrés (peut être nul)
   appareil   text not null,               -- identifiant aléatoire créé par l'application, sans lien avec la personne
   oui        integer not null default 0,
-  non        integer not null default 0
+  non        integer not null default 0,
+  lieu       text,                        -- en ville : identifiant du carrefour (ex. mvan) ; nul sur les routes
+  cause      text                         -- en ville : accident, panne, inondation, travaux, marche ; ou nul
 );
+create index if not exists alertes_route_lieu on public.alertes_route (lieu, expire_at);
 create index if not exists alertes_route_expire on public.alertes_route (expire_at);
 create index if not exists alertes_route_appareil on public.alertes_route (appareil, created_at desc);
 
@@ -45,6 +49,9 @@ as $$
   select case p_type
     when 'radar'    then interval '2 hours'
     when 'bouchon'  then interval '90 minutes'
+    when 'bloque'   then interval '45 minutes'
+    when 'dense'    then interval '45 minutes'
+    when 'fluide'   then interval '30 minutes'
     when 'accident' then interval '3 hours'
     when 'obstacle' then interval '6 hours'
     else                 interval '3 days'
@@ -72,7 +79,7 @@ begin
   end if;
 
   -- Six signalements par heure au plus pour un même appareil.
-  if (select count(*) from alertes_route where appareil = p_appareil and created_at > now() - interval '1 hour') >= 6 then
+  if (select count(*) from alertes_route where appareil = p_appareil and lieu is null and created_at > now() - interval '1 hour') >= 6 then
     return 'trop';
   end if;
 
@@ -84,7 +91,7 @@ begin
 
   -- Une zone du même type existe déjà à proximité : on la prolonge au lieu d'en créer une autre.
   select id into v_id from alertes_route
-   where type = p_type and expire_at > now()
+   where type = p_type and lieu is null and expire_at > now()
      and abs(lat - v_lat) < 0.011 and abs(lon - v_lon) < 0.011
    order by created_at desc limit 1;
   if v_id is not null then
@@ -101,9 +108,40 @@ begin
 end;
 $$;
 
+-- En ville : état d'un carrefour (fluide, dense, bloque). Le nouveau signalement remplace le précédent.
+-- Renvoie 'ok', 'trop' ou 'invalide'.
+create or replace function public.signaler_lieu(p_lieu text, p_etat text, p_cause text, p_lat double precision, p_lon double precision, p_appareil text)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_lieu is null or p_lieu !~ '^[a-z0-9-]{2,40}$'
+     or p_etat is null or p_etat not in ('bloque', 'dense', 'fluide')
+     or (p_cause is not null and p_cause not in ('accident', 'panne', 'inondation', 'travaux', 'marche'))
+     or p_lat is null or p_lat not between 1.5 and 13.2
+     or p_lon is null or p_lon not between 8.3 and 16.3
+     or p_appareil is null or char_length(p_appareil) not between 16 and 64 then
+    return 'invalide';
+  end if;
+
+  -- Vingt signalements de carrefour par heure au plus pour un même appareil.
+  if (select count(*) from alertes_route where appareil = p_appareil and lieu is not null and created_at > now() - interval '1 hour') >= 20 then
+    return 'trop';
+  end if;
+
+  update alertes_route set expire_at = now() where lieu = p_lieu and expire_at > now();
+  insert into alertes_route (expire_at, type, lat, lon, appareil, lieu, cause)
+  values (now() + duree_route(p_etat), p_etat, p_lat, p_lon, p_appareil, p_lieu, case when p_etat = 'fluide' then null else p_cause end);
+  return 'ok';
+end;
+$$;
+
 -- Zones non expirées. Aucun identifiant d'appareil ne sort de la base.
+drop function if exists public.zones_actives();
 create or replace function public.zones_actives()
-returns table (id bigint, type text, lat double precision, lon double precision, cap smallint, age integer, oui integer, non integer)
+returns table (id bigint, type text, lat double precision, lon double precision, cap smallint, age integer, oui integer, non integer, lieu text, cause text)
 language sql
 security definer
 set search_path = public
@@ -111,7 +149,7 @@ stable
 as $$
   select a.id, a.type, a.lat, a.lon, a.cap,
          (extract(epoch from now() - a.created_at) / 60)::integer as age,   -- en minutes
-         a.oui, a.non
+         a.oui, a.non, a.lieu, a.cause
     from alertes_route a
    where a.expire_at > now()
    order by a.created_at desc
@@ -164,4 +202,6 @@ revoke all on function public.zones_actives() from public;
 revoke all on function public.voter_route(bigint, boolean, text) from public;
 grant execute on function public.signaler_route(text, double precision, double precision, integer, text) to anon, authenticated;
 grant execute on function public.zones_actives() to anon, authenticated;
+revoke all on function public.signaler_lieu(text, text, text, double precision, double precision, text) from public;
+grant execute on function public.signaler_lieu(text, text, text, double precision, double precision, text) to anon, authenticated;
 grant execute on function public.voter_route(bigint, boolean, text) to anon, authenticated;
