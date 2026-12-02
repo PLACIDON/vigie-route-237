@@ -67,11 +67,30 @@ button{font:inherit;cursor:pointer;border:0}
 .axe .lz{display:block;font-size:13px;margin-top:6px}
 #fermerAxes{width:100%;margin-top:12px;padding:14px;border-radius:14px;background:transparent;color:var(--doux);font-weight:700}
 
-/* Feuilles (choix du type, choix de l'axe) */
-#voile,#voileAxes{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
-#voile.montre,#voileAxes.montre{display:flex}
-#feuille,#feuilleAxes{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
-#feuille h2,#feuilleAxes h2{margin:0 0 12px;font-size:17px}
+/* Mon trajet */
+#btnTrajet{position:fixed;left:10px;top:calc(104px + env(safe-area-inset-top));z-index:450;max-width:calc(100% - 20px);padding:8px 14px;border-radius:99px;
+  background:var(--marine);color:#fff;font-weight:700;font-size:13px;box-shadow:var(--ombre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choix{display:grid;grid-template-columns:1fr 46px 1fr;gap:8px;align-items:end}
+.choix label{display:block;font-size:12px;font-weight:700;color:var(--doux);min-width:0}
+.choix select{display:block;width:100%;margin-top:4px;padding:12px 8px;border:2px solid var(--bord);border-radius:12px;background:var(--fond);color:var(--texte);font:inherit;font-size:15px}
+#inverser{height:46px;border-radius:12px;background:var(--fond);border:2px solid var(--bord);font-size:20px;color:var(--marine)}
+.coche{display:flex;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
+.coche input{width:20px;height:20px;accent-color:var(--marine)}
+#resumeTrajet{max-height:40vh;overflow:auto;margin-top:8px}
+#resumeTrajet p{margin:8px 0;font-size:14px}
+#resumeTrajet .total{font-size:15px}
+#resumeTrajet .vide,#resumeTrajet .note{color:var(--doux);font-size:13px}
+#resumeTrajet .lz{display:block;font-size:14px;padding:8px 0;border-top:1px solid var(--bord)}
+.deux{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:12px}
+.deux button{padding:14px;border-radius:14px;font-weight:700}
+#voirTrajet{background:var(--marine);color:#fff}
+#effacerTrajet{background:var(--fond);color:var(--doux);border:2px solid var(--bord)}
+
+/* Feuilles (choix du type, choix de l'axe, trajet) */
+#voile,#voileAxes,#voileTrajet{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
+#voile.montre,#voileAxes.montre,#voileTrajet.montre{display:flex}
+#feuille,#feuilleAxes,#feuilleTrajet{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+#feuille h2,#feuilleAxes h2,#feuilleTrajet h2{margin:0 0 12px;font-size:17px}
 #types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #types button{background:var(--fond);border:2px solid var(--bord);border-radius:16px;padding:16px 8px;font-weight:700;font-size:15px;color:var(--texte)}
 #types button:last-child:nth-child(odd){grid-column:1 / -1}
@@ -89,7 +108,7 @@ button{font:inherit;cursor:pointer;border:0}
 .plein .gros{width:100%;margin-top:16px;padding:16px;border-radius:16px;background:#fff;color:var(--marine);font-size:17px;font-weight:800}
 .plein .lien{width:100%;margin-top:8px;padding:12px;background:transparent;color:#dbe6f2;text-decoration:underline}
 
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom));z-index:950;max-width:calc(100% - 140px);
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom));z-index:850;max-width:calc(100% - 140px);
   background:var(--marine-2);color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;display:none;text-align:center}
 #toast.montre{display:block}
 
@@ -143,6 +162,25 @@ button{font:inherit;cursor:pointer;border:0}
   </div>
 </div>
 
+<button id="btnTrajet" aria-label="Définir mon trajet">🧭 Mon trajet</button>
+
+<div id="voileTrajet">
+  <div id="feuilleTrajet">
+    <h2>Mon trajet</h2>
+    <div class="choix">
+      <label>Départ<select id="selDe"></select></label>
+      <button id="inverser" aria-label="Inverser le départ et l'arrivée">⇅</button>
+      <label>Arrivée<select id="selA"></select></label>
+    </div>
+    <label class="coche"><input type="checkbox" id="optA1"> Emprunter l'autoroute A1 (Yaoundé – Bibodi)</label>
+    <div id="resumeTrajet"></div>
+    <div class="deux">
+      <button id="voirTrajet">Voir sur la carte</button>
+      <button id="effacerTrajet">Effacer</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <section class="plein" id="accueil">
@@ -191,7 +229,8 @@ const AXES = [
   /* Autoroute A1, section ouverte : tracé réel tiré d'OpenStreetMap (© contributeurs OpenStreetMap), simplifié. */
   {id:'a1',  route:'A1',  nom:'Autoroute Yaoundé – Bibodi',   de:'Yaoundé',    pts:[[3.871,11.410],[3.873,11.370],[3.888,11.344],[3.897,11.311],[3.888,11.276],[3.895,11.249],[3.901,11.223],[3.898,11.190],[3.895,11.161],[3.893,11.130],[3.892,11.100],[3.907,11.071],[3.920,11.038],[3.941,11.010],[3.944,10.982],[3.940,10.946],[3.948,10.919],[3.953,10.901]]},
   {id:'n4',  route:'N4',  nom:'Yaoundé – Bafoussam',         de:'Yaoundé',    pts:[[3.848,11.502],[4.167,11.533],[4.380,11.270],[4.750,11.230],[4.767,10.833],[4.883,10.800],[4.967,10.700],[5.150,10.517],[5.350,10.417],[5.478,10.418]]},
-  {id:'n10', route:'N10', nom:'Yaoundé – Bertoua',            de:'Yaoundé',    pts:[[3.848,11.502],[3.900,12.520],[3.983,13.183],[4.233,13.450],[4.578,13.685]]},
+  {id:'n5',  route:'N5',  nom:'Douala – Bafoussam',           de:'Douala',     pts:[[4.050,9.770],[4.117,9.583],[4.500,9.567],[4.717,9.733],[4.950,9.933],[5.117,9.950],[5.167,10.017],[5.150,10.183],[5.317,10.267],[5.478,10.418]]},
+  {id:'n10', route:'N10', nom:'Yaoundé – Bertoua',           de:'Yaoundé',    pts:[[3.848,11.502],[3.900,12.520],[3.983,13.183],[4.233,13.450],[4.578,13.685]]},
   {id:'n1s', route:'N1',  nom:'Bertoua – Ngaoundéré',         de:'Bertoua',    pts:[[4.578,13.685],[5.600,14.083],[5.883,14.550],[6.517,14.300],[7.317,13.583]]},
   {id:'n1n', route:'N1',  nom:'Ngaoundéré – Garoua – Maroua', de:'Ngaoundéré', pts:[[7.317,13.583],[7.850,13.600],[8.530,13.570],[9.300,13.400],[9.760,13.960],[10.590,14.320]]}
 ];
@@ -217,10 +256,14 @@ function cap(a, b){
 const ecart = (c1, c2) => { const d = Math.abs(c1 - c2) % 360; return d > 180 ? 360 - d : d; };
 const arrondi = v => Math.round(v / PAS) * PAS;
 
-for (const ax of AXES){
+/* Calcule les tronçons, la longueur et la position de chaque sommet d'un tracé (axe ou trajet). */
+function preparer(ax){
   ax.troncons = ax.pts.slice(1).map((p, i) => { const a = {lat:ax.pts[i][0], lon:ax.pts[i][1]}, b = {lat:p[0], lon:p[1]}; return {a, b, l:dist(a, b), c:cap(a, b)}; });
-  ax.longueur = ax.troncons.reduce((s, t) => s + t.l, 0);
+  ax.cumul = [0]; for (const t of ax.troncons) ax.cumul.push(ax.cumul[ax.cumul.length - 1] + t.l);
+  ax.longueur = ax.cumul[ax.cumul.length - 1];
+  return ax;
 }
+AXES.forEach(preparer);
 /* Point situé à m mètres du début de l'axe. */
 function pointAxe(ax, m){
   for (const t of ax.troncons){
@@ -261,7 +304,7 @@ function semerDemo(){
   /* Les exemples sont recréés à chaque lancement et à chaque simulation : sinon ils expirent et la démo reste vide. */
   const n = Date.now();
   const exemples = [['n3',0.03,'radar'],['n3',0.07,'obstacle'],['n3',0.12,'accident'],['n3',0.17,'bouchon'],['n3',0.5,'chaussee'],
-                    ['a1',0.15,'radar'],['a1',0.6,'accident'],['n4',0.04,'radar'],['n4',0.45,'bouchon'],
+                    ['a1',0.15,'radar'],['a1',0.6,'accident'],['n4',0.04,'radar'],['n4',0.45,'bouchon'],['n5',0.2,'bouchon'],['n5',0.7,'chaussee'],
                     ['n10',0.05,'chaussee'],['n10',0.6,'accident'],['n1s',0.3,'obstacle'],['n1n',0.5,'radar']];
   DB.alertes = (DB.alertes || []).filter(a => !a.exemple).concat(exemples.map(([x, k, type], i) => {
     const ax = AXES.find(a => a.id === x), p = pointAxe(ax, ax.longueur * k);
@@ -330,6 +373,7 @@ function majAxe(){
   const n = ax ? alertes.filter(a => a._ax && a._ax.ax === ax).length : alertes.length;
   document.getElementById('btnAxe').textContent = (ax ? ax.route + ' · ' + ax.nom : 'Tous les axes') + ' · ' + pluriel(n, 'zone') + ' ▾';
   if (ax !== axeAffiche){ axeAffiche = ax; for (const x of AXES) x.ligne.setStyle({opacity:x === ax ? .75 : .3, weight:x === ax ? 5 : 4}); }
+  majTrajet();
 }
 const voileAxes = document.getElementById('voileAxes');
 function ouvrirAxes(){
@@ -357,6 +401,134 @@ document.getElementById('listeAxes').onclick = e => {
   majAxe();
 };
 
+/* ---------- Mon trajet : départ, arrivée, zones rencontrées dans le sens de la marche ---------- */
+const VILLES = [['Douala',4.050,9.770],['Edéa',3.800,10.133],['Pouma',3.850,10.517],['Boumnyebel',3.883,10.850],['Mbankomo',3.783,11.383],['Yaoundé',3.848,11.502],
+  ['Autoroute A1 – entrée Nkolbisson',3.871,11.410],['Autoroute A1 – sortie Bibodi',3.953,10.901],
+  ['Obala',4.167,11.533],['Bafia',4.750,11.230],['Makénéné',4.883,10.800],['Tonga',4.967,10.700],['Bangangté',5.150,10.517],['Bafoussam',5.478,10.418],
+  ['Mbanga',4.500,9.567],['Loum',4.717,9.733],['Nkongsamba',4.950,9.933],['Melong',5.117,9.950],['Bafang',5.150,10.183],
+  ['Ayos',3.900,12.520],['Abong-Mbang',3.983,13.183],['Doumé',4.233,13.450],['Bertoua',4.578,13.685],
+  ['Bétaré-Oya',5.600,14.083],['Garoua-Boulaï',5.883,14.550],['Meiganga',6.517,14.300],['Ngaoundéré',7.317,13.583],
+  ['Garoua',9.300,13.400],['Figuil',9.760,13.960],['Maroua',10.590,14.320]].map(([nom, lat, lon]) => ({nom, lat, lon}));
+for (const v of VILLES){ v.sur = []; for (const ax of AXES){ const r = projeter(ax, v); if (r.d < 3000) v.sur.push({ax, pk:r.pk}); } }
+const ville = nom => VILLES.find(v => v.nom === nom);
+/* Raccordements de l'autoroute au reste du réseau (approximés par une ligne droite). */
+const LIAISONS = [['Yaoundé','Autoroute A1 – entrée Nkolbisson'],['Autoroute A1 – sortie Bibodi','Boumnyebel']];
+
+function itineraire(de, a, autoroute){
+  const E = new Map(VILLES.map(v => [v.nom, []]));
+  for (const ax of AXES){
+    if (ax.id === 'a1' && !autoroute) continue;
+    const l = VILLES.filter(v => v.sur.some(s => s.ax === ax)).map(v => ({nom:v.nom, pk:v.sur.find(s => s.ax === ax).pk})).sort((x, y) => x.pk - y.pk);
+    for (let i = 1; i < l.length; i++){
+      const w = (l[i].pk - l[i - 1].pk) * (ax.id === 'a1' ? .7 : 1);   // l'autoroute est préférée à distance comparable
+      E.get(l[i - 1].nom).push({vers:l[i].nom, w, ax, de:l[i - 1].pk, a:l[i].pk});
+      E.get(l[i].nom).push({vers:l[i - 1].nom, w, ax, de:l[i].pk, a:l[i - 1].pk});
+    }
+  }
+  if (autoroute) for (const [x, y] of LIAISONS){
+    const w = dist(ville(x), ville(y));
+    E.get(x).push({vers:y, w, ax:null, de:0, a:w, p1:ville(x), p2:ville(y)});
+    E.get(y).push({vers:x, w, ax:null, de:0, a:w, p1:ville(y), p2:ville(x)});
+  }
+  /* Plus court chemin (Dijkstra, le réseau est minuscule). */
+  const cout = new Map(VILLES.map(v => [v.nom, Infinity])), par = new Map(), fait = new Set();
+  cout.set(de, 0);
+  for (;;){
+    let u = null; for (const [n, c] of cout) if (!fait.has(n) && c < Infinity && (u === null || c < cout.get(u))) u = n;
+    if (u === null || u === a) break;
+    fait.add(u);
+    for (const e of E.get(u)) if (cout.get(u) + e.w < cout.get(e.vers)){ cout.set(e.vers, cout.get(u) + e.w); par.set(e.vers, {depuis:u, e}); }
+  }
+  if (!par.has(a)) return null;
+  const etapes = []; for (let n = a; n !== de; n = par.get(n).depuis) etapes.unshift(par.get(n).e);
+  /* Fusion des étapes consécutives sur un même axe, puis tracé et distances cumulées. */
+  const legs = [];
+  for (const e of etapes){
+    const d = legs[legs.length - 1];
+    if (d && e.ax && d.ax === e.ax && d.a === e.de) d.a = e.a; else legs.push({ax:e.ax, de:e.de, a:e.a, p1:e.p1, p2:e.p2});
+  }
+  let debut = 0; const pts = [];
+  for (const g of legs){
+    g.debut = debut; debut += Math.abs(g.a - g.de);
+    if (!g.ax){ pts.push([g.p1.lat, g.p1.lon], [g.p2.lat, g.p2.lon]); continue; }
+    const lo = Math.min(g.de, g.a), hi = Math.max(g.de, g.a);
+    const pks = [lo, ...g.ax.cumul.filter(c => c > lo + 1 && c < hi - 1), hi]; if (g.a < g.de) pks.reverse();
+    for (const k of pks){ const p = pointAxe(g.ax, k); pts.push([p.lat, p.lon]); }
+  }
+  return {de, a, autoroute, legs, longueur:debut, chemin:preparer({pts})};
+}
+
+let trajet = null, ligneTrajet = null;
+function zonesTrajet(){
+  if (!trajet) return [];
+  const out = [];
+  for (const z of alertes){
+    if (!z._ax) continue;
+    for (const g of trajet.legs){
+      if (g.ax !== z._ax.ax) continue;
+      const lo = Math.min(g.de, g.a), hi = Math.max(g.de, g.a);
+      if (z._ax.pk < lo - 500 || z._ax.pk > hi + 500) continue;
+      if (z.type === 'radar' && z.cap != null){      // un contrôle signalé dans l'autre sens ne compte pas
+        let c = pointAxe(g.ax, z._ax.pk).cap; if (g.a < g.de) c = (c + 180) % 360;
+        if (ecart(c, z.cap) > 100) continue;
+      }
+      out.push({z, d:g.debut + Math.abs(Math.max(lo, Math.min(hi, z._ax.pk)) - g.de)}); break;
+    }
+  }
+  return out.sort((x, y) => x.d - y.d);
+}
+/* Distance déjà parcourue sur le trajet, d'après la position ; null si l'on n'est pas dessus. */
+function maProgression(){
+  if (!trajet || !moi) return null;
+  let m = null;
+  for (const g of trajet.legs){
+    if (!g.ax) continue;
+    const r = projeter(g.ax, moi), lo = Math.min(g.de, g.a), hi = Math.max(g.de, g.a);
+    if (r.d < 10000 && r.pk >= lo - 2000 && r.pk <= hi + 2000 && (!m || r.d < m.ecart)) m = {ecart:r.d, d:g.debut + Math.abs(Math.max(lo, Math.min(hi, r.pk)) - g.de)};
+  }
+  return m && m.d;
+}
+const km = m => Math.round(m / 1000) + ' km';
+const court = nom => nom.replace('Autoroute A1 – ', 'A1 ');
+function majTrajet(){
+  const b = document.getElementById('btnTrajet');
+  if (!trajet){ b.textContent = '🧭 Mon trajet'; return; }
+  const z = zonesTrajet(), fait = maProgression();
+  let suite = pluriel(z.length, 'zone');
+  if (fait != null){ const s = z.find(x => x.d > fait + 300); suite = s ? TYPES[s.z.type].ico + ' dans ' + km(s.d - fait) : 'voie libre'; }
+  b.textContent = '🧭 ' + court(trajet.de) + ' → ' + court(trajet.a) + ' · ' + suite + ' ▾';
+}
+function definirTrajet(de, a, autoroute){
+  if (ligneTrajet){ ligneTrajet.remove(); ligneTrajet = null; }
+  trajet = de && a && de !== a ? itineraire(de, a, autoroute) : null;
+  DB.trajet = de && a ? {de, a, autoroute} : null; sauver();
+  if (trajet) ligneTrajet = L.polyline(trajet.chemin.pts, {color:'#1a73e8', weight:6, opacity:.7}).addTo(carte);
+  majTrajet();
+}
+const voileTrajet = document.getElementById('voileTrajet'), selDe = document.getElementById('selDe'), selA = document.getElementById('selA'), optA1 = document.getElementById('optA1');
+selDe.innerHTML = selA.innerHTML = '<option value="">— choisir —</option>' + VILLES.map(v => '<option>' + v.nom + '</option>').join('');
+function resumerTrajet(){
+  const r = document.getElementById('resumeTrajet');
+  if (!selDe.value || !selA.value){ r.innerHTML = '<p class="vide">Choisissez un départ et une arrivée.</p>'; return; }
+  if (selDe.value === selA.value){ r.innerHTML = '<p class="vide">Le départ et l\'arrivée sont identiques.</p>'; return; }
+  if (!trajet){ r.innerHTML = '<p class="vide">Pas de trajet connu entre ces deux villes' + (optA1.checked ? '.' : ' sans l\'autoroute.') + '</p>'; return; }
+  const z = zonesTrajet(), axes = [...new Set(trajet.legs.filter(g => g.ax).map(g => g.ax.route))].join(' + ');
+  r.innerHTML = '<p class="total"><b>≈ ' + km(trajet.longueur) + '</b> par ' + axes + ' · ' + (z.length ? pluriel(z.length, 'zone') + ' sur votre trajet' : 'aucune zone signalée') + '</p>'
+    + z.map(x => '<span class="lz">' + TYPES[x.z.type].ico + ' <b>' + TYPES[x.z.type].nom + '</b> à ' + km(x.d) + ' du départ · ' + ageTexte(x.z.age) + '</span>').join('')
+    + '<p class="note">Distances approximatives. Les alertes vocales fonctionnent aussi hors de ce trajet.</p>';
+}
+function choisirTrajet(){ definirTrajet(selDe.value, selA.value, optA1.checked); resumerTrajet(); }
+selDe.onchange = selA.onchange = optA1.onchange = choisirTrajet;
+document.getElementById('inverser').onclick = () => { const x = selDe.value; selDe.value = selA.value; selA.value = x; choisirTrajet(); };
+document.getElementById('btnTrajet').onclick = () => { resumerTrajet(); voileTrajet.classList.add('montre'); };
+voileTrajet.onclick = e => { if (e.target === voileTrajet) voileTrajet.classList.remove('montre'); };
+document.getElementById('voirTrajet').onclick = () => {
+  voileTrajet.classList.remove('montre');
+  if (ligneTrajet){ suivre = false; carte.fitBounds(ligneTrajet.getBounds(), {paddingTopLeft:[20, 150], paddingBottomRight:[20, 120]}); }
+};
+document.getElementById('effacerTrajet').onclick = () => { selDe.value = selA.value = ''; definirTrajet('', '', optA1.checked); voileTrajet.classList.remove('montre'); };
+optA1.checked = !DB.trajet || DB.trajet.autoroute !== false;
+
 /* ---------- Position, vitesse, cap ---------- */
 let moi = null, veille = null;
 function majPosition(lat, lon, vit, c){
@@ -368,7 +540,7 @@ function majPosition(lat, lon, vit, c){
   if (!marqueurMoi) marqueurMoi = L.marker([lat, lon], {icon:L.divIcon({className:'', html:'<div class="moi"></div>', iconSize:[20,20], iconAnchor:[10,10]}), zIndexOffset:1000}).addTo(carte);
   else marqueurMoi.setLatLng([lat, lon]);
   if (suivre) carte.setView([lat, lon], Math.max(carte.getZoom(), 13), {animate:true});
-  if (!DB.axe) majAxe();
+  if (!DB.axe) majAxe(); else majTrajet();
   verifier();
 }
 function demarrerGPS(){
@@ -386,10 +558,11 @@ let simu = null, simuM = 0;
 function basculerSimu(){
   const b = document.getElementById('btnSimu');
   if (simu){ clearInterval(simu); simu = null; b.classList.remove('actif'); b.textContent = '▶'; toast('Simulation arrêtée'); return; }
-  const ax = AXES.find(a => a.id === DB.axe) || AXES[0];   // l'axe choisi, sinon Yaoundé – Douala
+  /* On simule le trajet défini, sinon l'axe choisi, sinon Yaoundé – Douala. */
+  const ax = trajet ? trajet.chemin : AXES.find(a => a.id === DB.axe) || AXES[0];
   simuM = 0; vus.clear(); fermerBandeau(); suivre = true; moi = null;
   if (!enLigne()){ semerDemo(); rafraichir(); }
-  b.classList.add('actif'); b.textContent = '■'; toast('Simulation accélérée : ' + ax.nom);
+  b.classList.add('actif'); b.textContent = '■'; toast('Simulation accélérée : ' + (trajet ? court(trajet.de) + ' → ' + court(trajet.a) : ax.nom));
   simu = setInterval(() => {
     simuM += 100;
     if (simuM >= ax.longueur){ basculerSimu(); return; }
@@ -521,6 +694,7 @@ document.getElementById('btnEffacer').onclick = () => {
 const badge = document.getElementById('mode');
 if (enLigne()){ badge.textContent = 'En ligne'; badge.classList.add('ligne'); } else semerDemo();
 if (DB.accepte) demarrerGPS(); else accueil.classList.add('montre');
+if (DB.trajet && ville(DB.trajet.de) && ville(DB.trajet.a)){ selDe.value = DB.trajet.de; selA.value = DB.trajet.a; definirTrajet(DB.trajet.de, DB.trajet.a, optA1.checked); }
 rafraichir();
 setInterval(rafraichir, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden){ rafraichir(); if (DB.accepte && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } });
