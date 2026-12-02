@@ -93,6 +93,10 @@ button{font:inherit;cursor:pointer;border:0}
 
 /* Trafic en ville */
 #resumeVille{margin:0 0 10px;font-size:14px;color:var(--doux)}
+#choixVille{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+#choixVille button{padding:10px;border-radius:12px;background:var(--fond);border:2px solid var(--bord);font-weight:700;color:var(--texte)}
+#choixVille button.choisi{background:var(--marine);border-color:var(--marine);color:#fff}
+#version{margin-top:14px;font-size:12px;color:#9fb3c8;text-align:center}
 #chercheLieu{width:100%;padding:12px 14px;border:2px solid var(--bord);border-radius:12px;background:var(--fond);color:var(--texte);font:inherit;font-size:15px;margin-bottom:8px}
 #listeLieux{display:grid;gap:6px;max-height:46vh;overflow:auto}
 .lieu{display:flex;align-items:center;gap:10px;text-align:left;background:var(--fond);border:2px solid var(--bord);border-radius:12px;padding:10px 12px;color:var(--texte)}
@@ -186,7 +190,8 @@ button{font:inherit;cursor:pointer;border:0}
 
 <div id="voileVille">
   <div id="feuilleVille">
-    <h2>Trafic à Yaoundé</h2>
+    <h2 id="titreVille">Trafic à Yaoundé</h2>
+    <div id="choixVille"></div>
     <p id="resumeVille"></p>
     <input id="chercheLieu" type="search" placeholder="Chercher un carrefour…" autocomplete="off">
     <div id="listeLieux"></div>
@@ -242,7 +247,7 @@ button{font:inherit;cursor:pointer;border:0}
 <section class="plein" id="accueil">
   <div class="boite">
     <h2>Vigie Route 237</h2>
-    <p>À Yaoundé, les conducteurs indiquent l'état de chaque carrefour : <b>fluide, dense ou bloqué</b>. Sur les routes nationales (Douala, Ouest, Est, Nord), ils se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, bouchons, accidents, obstacles, chaussée dégradée.</p>
+    <p>À Yaoundé et à Douala, les conducteurs indiquent l'état de chaque carrefour : <b>fluide, dense ou bloqué</b>. Sur les routes nationales (Douala, Ouest, Est, Nord), ils se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, bouchons, accidents, obstacles, chaussée dégradée.</p>
     <ul>
       <li><b>Sécurité d'abord.</b> Ne manipulez pas le téléphone en conduisant : confiez-le au passager ou fixez-le sur un support. Les alertes sont aussi vocales.</li>
       <li><b>Votre position</b> sert uniquement à vous alerter et à placer vos signalements. Vos trajets ne sont ni enregistrés ni transmis.</li>
@@ -252,6 +257,7 @@ button{font:inherit;cursor:pointer;border:0}
     </ul>
     <button class="gros" id="btnAccepter">J'accepte et je démarre</button>
     <button class="lien" id="btnEffacer" hidden>Effacer mes données de cet appareil</button>
+    <p id="version"></p>
   </div>
 </section>
 
@@ -281,7 +287,7 @@ const CAUSES = {accident:'accident', panne:'véhicule en panne', inondation:'ino
 const DIST_VILLE = 800;      // distance d'alerte à l'approche d'un carrefour signalé (m)
 
 /* Ville couverte : carrefours et lieux repères (positions © contributeurs OpenStreetMap). */
-const CITE = {nom:'Yaoundé', lieux:[
+const CITES = [{id:'yde', nom:'Yaoundé', centre:[3.862, 11.515], lieux:[
   ['poste','Poste Centrale',3.8607,11.5205,'Centre'],['intendance','Carrefour Intendance',3.8665,11.5205,'Centre'],['warda','Carrefour Warda',3.8718,11.5147,'Centre'],
   ['abbia','Carrefour Abbia',3.8690,11.5171,'Centre'],['elig-essono','Carrefour Elig-Essono',3.8708,11.5238,'Centre'],['mokolo','Marché Mokolo',3.8747,11.5002,'Centre'],
   ['emia','Carrefour EMIA',3.8624,11.5041,'Centre'],['melen','Melen',3.8646,11.4964,'Centre'],['obili','Carrefour Obili',3.8573,11.4925,'Centre'],
@@ -299,8 +305,32 @@ const CITE = {nom:'Yaoundé', lieux:[
   ['tkc','Carrefour TKC',3.8410,11.4774,'Ouest'],['mendong','Mendong',3.8346,11.4727,'Ouest'],['jouvence','Carrefour Jouvence',3.8283,11.4796,'Ouest'],
   ['simbock','Carrefour Simbock',3.8217,11.4722,'Ouest'],['damas','Rond-point Damas',3.8161,11.4893,'Ouest'],['meec','Carrefour MEEC',3.8696,11.4851,'Ouest'],
   ['nkolbisson','Carrefour Nkolbisson',3.8727,11.4542,'Ouest']
-].map(([id, nom, lat, lon, zone]) => ({id, nom, lat, lon, zone}))};
-const lieuDe = id => CITE.lieux.find(l => l.id === id);
+]}, {id:'dla', nom:'Douala', centre:[4.050, 9.725], lieux:[
+  ['dla-deido','Rond-point Deido',4.0641,9.7068,'Centre'],['dla-wouri','Pont du Wouri',4.0720,9.6931,'Centre'],['dla-soudanaise','Carrefour Soudanaise (Akwa)',4.0480,9.6943,'Centre'],
+  ['dla-akwa','Akwa',4.0525,9.6963,'Centre'],['dla-bonanjo','Bonanjo',4.0430,9.6865,'Centre'],['dla-deux-eglises','Carrefour Deux Églises',4.0429,9.7062,'Centre'],
+  ['dla-sandaga','Marché Sandaga',4.0615,9.7025,'Centre'],['dla-bessengue','Feu rouge Bessengué',4.0592,9.7113,'Centre'],['dla-mboppi','Marché Mboppi',4.0468,9.7150,'Centre'],
+  ['dla-camp-yabassi','Camp Yabassi',4.0432,9.7092,'Centre'],['dla-marche-central','Marché Central',4.0359,9.7047,'Centre'],['dla-dernier-poteau','Carrefour Dernier Poteau',4.0379,9.7204,'Centre'],
+  ['dla-new-bell','New Bell',4.0315,9.7058,'Centre'],['dla-bonapriso','Bonapriso',4.0256,9.6930,'Centre'],['dla-ange-raphael','Ange Raphaël',4.0226,9.7018,'Centre'],
+  ['dla-air','Carrefour de l\'Air',4.0199,9.7012,'Centre'],
+  ['dla-deido-plage','Carrefour Deido Plage',4.0689,9.7119,'Nord'],['dla-ecole-publique','Rond-point École Publique (Deido)',4.0646,9.7146,'Nord'],['dla-tonnerre','Carrefour Tonnerre (Bépanda)',4.0721,9.7268,'Nord'],
+  ['dla-bepanda','Rond-point Bépanda Ambiance',4.0624,9.7299,'Nord'],['dla-safari','Carrefour Safari',4.0769,9.7306,'Nord'],['dla-maetur','Rond-point Maetur',4.0855,9.7341,'Nord'],
+  ['dla-santa-barbara','Carrefour Santa Barbara',4.0843,9.7411,'Nord'],['dla-bonamoussadi','Bonamoussadi',4.0944,9.7394,'Nord'],['dla-etoo','Carrefour Eto\'o',4.0871,9.7438,'Nord'],
+  ['dla-petit-pays','Rond-point Petit-Pays',4.0791,9.7492,'Nord'],['dla-makepe','Carrefour Lycée de Maképé',4.0826,9.7570,'Nord'],['dla-express','Carrefour Express (Logpom)',4.0827,9.7656,'Nord'],
+  ['dla-andem','Carrefour Andem',4.0869,9.7654,'Nord'],['dla-basson','Carrefour Basson',4.0808,9.7716,'Nord'],['dla-ndogbong','Ndogbong',4.0645,9.7521,'Nord'],
+  ['dla-ndokoti','Carrefour Ndokoti',4.0438,9.7431,'Est'],['dla-palais-ndokoti','Rond-point Palais de justice (Ndokoti)',4.0461,9.7446,'Est'],['dla-bp-cite','Rond-point BP Cité',4.0474,9.7284,'Est'],
+  ['dla-palmiers','Cité des Palmiers',4.0543,9.7641,'Est'],['dla-pk8','PK8',4.0470,9.7578,'Est'],['dla-pk10','PK10',4.0491,9.7727,'Est'],
+  ['dla-logbaba','Carrefour Tunnel Logbaba',4.0357,9.7520,'Est'],['dla-ccc','Carrefour CCC',4.0336,9.7402,'Est'],['dla-nyalla','Carrefour Nyalla Rail',4.0347,9.7787,'Est'],
+  ['dla-yassa','Carrefour Yassa',4.0006,9.8053,'Est'],
+  ['dla-dakar','Rond-point Dakar',4.0253,9.7352,'Sud'],['dla-brazzaville','Brazzaville',4.0234,9.7293,'Sud'],['dla-mandela','Carrefour Nelson Mandela (Village)',4.0118,9.7323,'Sud'],
+  ['dla-grand-mall','Douala Grand Mall (aéroport)',4.0229,9.7198,'Sud'],['dla-espoir','Carrefour Espoir',4.0230,9.7469,'Sud'],['dla-saint-nicolas','Carrefour Saint Nicolas',4.0203,9.7615,'Sud'],
+  ['dla-bonaberi','Bonabéri',4.0822,9.6650,'Ouest'],['dla-garage','Carrefour de Garage (Bonabéri)',4.0719,9.6748,'Ouest'],['dla-alhadji','Carrefour Alhadji (Bonabéri)',4.0688,9.6564,'Ouest'],
+  ['dla-block7','Carrefour Block 7 (Bonabéri)',4.0775,9.6597,'Ouest']
+]}];
+const LIEUX = new Map();
+for (const c of CITES){ c.lieux = c.lieux.map(([id, nom, lat, lon, zone]) => ({id, nom, lat, lon, zone, cite:c})); for (const l of c.lieux) LIEUX.set(l.id, l); }
+const lieuDe = id => LIEUX.get(id);
+/* Ville affichée : la dernière choisie, sinon Yaoundé ; au premier point GPS, la ville où l'on se trouve. */
+let CITE = CITES[0];
 const RAYON_ZONE = 800;      // rayon affiché d'une zone de vigilance (m)
 const DIST_ALERTE = 2000;    // distance de déclenchement de l'alerte (m)
 const DIST_QUESTION = 500;   // distance à laquelle on demande « toujours là ? » (m)
@@ -402,7 +432,8 @@ function semerDemo(){
     return {id:'ex' + i, type, lat:arrondi(p.lat), lon:arrondi(p.lon), cap:Math.round(p.cap), t:n - 12 * 60000, exp:n + TYPES[type].duree * 60000, oui:1 + i % 2, non:0, exemple:true};
   }));
   /* Exemples en ville, sauf pour les carrefours que l'utilisateur a lui-même renseignés. */
-  const enVille = [['mvan','bloque','panne'],['poste','dense',''],['elig-edzoa','bloque','accident'],['biyem-assi','dense','marche'],['mokolo','dense','marche'],['bastos','fluide','']];
+  const enVille = [['mvan','bloque','panne'],['poste','dense',''],['elig-edzoa','bloque','accident'],['biyem-assi','dense','marche'],['mokolo','dense','marche'],['bastos','fluide',''],
+                   ['dla-ndokoti','bloque','accident'],['dla-bonaberi','bloque','panne'],['dla-wouri','dense',''],['dla-deido','dense',''],['dla-marche-central','dense','marche'],['dla-akwa','fluide','']];
   for (const [id, type, cause] of enVille){
     if (DB.alertes.some(a => a.lieu === id)) continue;
     const l = lieuDe(id);
@@ -441,7 +472,7 @@ async function voter(id, present){
 }
 
 /* ---------- Carte ---------- */
-const carte = L.map('carte', {zoomControl:false, attributionControl:true}).setView([3.862, 11.515], 13);   // Yaoundé
+const carte = L.map('carte', {zoomControl:false, attributionControl:true}).setView(CITES[0].centre, 13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(carte);
 for (const ax of AXES) ax.ligne = L.polyline(ax.pts, {color:'#12355b', weight:4, opacity:.35, dashArray:'6 8'}).addTo(carte);
 const coucheZones = L.layerGroup().addTo(carte);
@@ -654,6 +685,7 @@ function majPosition(lat, lon, vit, c){
   else marqueurMoi.setLatLng([lat, lon]);
   if (suivre) carte.setView([lat, lon], Math.max(carte.getZoom(), 13), {animate:true});
   if (!DB.axe) majAxe(); else majTrajet();
+  detecterCite();
   verifier();
 }
 function demarrerGPS(){
@@ -791,9 +823,27 @@ const sansAccent = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const libelleEtat = a => TYPES[a.type].nom + (CAUSES[a.cause] ? ' · ' + CAUSES[a.cause] : '') + ' · ' + ageTexte(a.age);
 function compterVille(){
   const c = {bloque:0, dense:0, fluide:0};
-  for (const a of alertes) if (a.lieu) c[a.type]++;
+  for (const a of alertes) if (a.lieu && lieuDe(a.lieu).cite === CITE) c[a.type]++;
   return c;
 }
+/* Changer de ville : à la main (mémorisé), ou d'après la première position GPS de la session. */
+function choisirCite(c, cadrer){
+  CITE = c; DB.cite = c.id; sauver();
+  if (cadrer){ suivre = false; carte.setView(c.centre, 13); }
+  majVille();
+}
+let citeDetectee = false;
+function detecterCite(){
+  if (citeDetectee || !moi) return;
+  citeDetectee = true;
+  const c = CITES.find(x => dist(moi, {lat:x.centre[0], lon:x.centre[1]}) < 40000);
+  if (c && c !== CITE) choisirCite(c, false);
+}
+document.getElementById('choixVille').innerHTML = CITES.map(c => '<button data-cite="' + c.id + '">' + c.nom + '</button>').join('');
+document.getElementById('choixVille').onclick = e => {
+  const b = e.target.closest('button[data-cite]'); if (!b) return;
+  chercheLieu.value = ''; choisirCite(CITES.find(c => c.id === b.dataset.cite), true);
+};
 function majVille(){
   const c = compterVille(), p = [];
   if (c.bloque) p.push(pluriel(c.bloque, 'bloqué')); if (c.dense) p.push(pluriel(c.dense, 'dense'));
@@ -802,6 +852,8 @@ function majVille(){
 }
 function listerLieux(){
   const c = compterVille(), q = sansAccent(chercheLieu.value.trim());
+  document.getElementById('titreVille').textContent = 'Trafic à ' + CITE.nom;
+  document.querySelectorAll('#choixVille button').forEach(b => b.classList.toggle('choisi', b.dataset.cite === CITE.id));
   document.getElementById('resumeVille').textContent = c.bloque + c.dense + c.fluide
     ? pluriel(c.bloque, 'carrefour') + ' bloqué' + (c.bloque > 1 ? 's' : '') + ', ' + c.dense + ' dense' + (c.dense > 1 ? 's' : '') + ', ' + c.fluide + ' fluide' + (c.fluide > 1 ? 's' : '') + '. Touchez un carrefour pour donner son état.'
     : 'Aucun signalement pour l\'instant. Touchez un carrefour pour donner son état.';
@@ -862,7 +914,7 @@ document.getElementById('voirLieu').onclick = () => {
 };
 /* Résumé prêt à envoyer dans un groupe : c'est l'utilisateur qui choisit le destinataire et valide l'envoi dans WhatsApp. */
 document.getElementById('partagerVille').onclick = () => {
-  const l = alertes.filter(a => a.lieu && !a.exemple).sort((u, v) => RANG[u.type] - RANG[v.type]);
+  const l = alertes.filter(a => a.lieu && !a.exemple && lieuDe(a.lieu).cite === CITE).sort((u, v) => RANG[u.type] - RANG[v.type]);
   if (!l.length) return toast('Rien à partager : aucun signalement réel pour l\'instant');
   const h = new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
   const txt = '🚦 Trafic ' + CITE.nom + ' – ' + h + '\n'
@@ -902,9 +954,24 @@ const badge = document.getElementById('mode');
 if (enLigne()){ badge.textContent = 'En ligne'; badge.classList.add('ligne'); } else semerDemo();
 if (DB.accepte) demarrerGPS(); else accueil.classList.add('montre');
 if (DB.trajet && ville(DB.trajet.de) && ville(DB.trajet.a)){ selDe.value = DB.trajet.de; selA.value = DB.trajet.a; definirTrajet(DB.trajet.de, DB.trajet.a, optA1.checked); }
+const cite0 = CITES.find(c => c.id === DB.cite);
+if (cite0){ CITE = cite0; carte.setView(cite0.centre, 13); }
 rafraichir();
 setInterval(rafraichir, 30000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ rafraichir(); if (DB.accepte && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } });
+
+/* Mise à jour : une appli installée reste souvent ouverte en arrière-plan sans jamais se recharger.
+   À chaque retour au premier plan, on compare avec version.json et on recharge si une version plus récente est en ligne. */
+const VERSION = 10;
+document.getElementById('version').textContent = 'Version ' + VERSION;
+async function verifierVersion(){
+  try {
+    const v = (await (await fetch('version.json?t=' + Date.now(), {cache:'no-store'})).json()).v;
+    let deja = null; try { deja = sessionStorage.getItem('rechargePour'); } catch {}
+    if (v > VERSION && deja !== String(v)){ try { sessionStorage.setItem('rechargePour', String(v)); } catch {} location.reload(); }
+  } catch {}
+}
+verifierVersion();
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ verifierVersion(); rafraichir(); if (DB.accepte && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
