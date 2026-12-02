@@ -1,6 +1,6 @@
 // Mode hors ligne : réseau d'abord, cache en secours. Les tuiles de carte ne sont pas mises en cache.
 // Les fichiers de l'appli sont redemandés au serveur à chaque fois (cache:'no-cache'), pour qu'une mise à jour arrive tout de suite.
-const CACHE = 'vigie-route-v5';
+const CACHE = 'vigie-route-v6';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'traces.js', 'manifest.json', 'icon.svg'])).then(() => self.skipWaiting()));
 });

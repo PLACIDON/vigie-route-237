@@ -304,7 +304,7 @@ button{font:inherit;cursor:pointer;border:0}
    Base partagée : remplir SRV.url et SRV.cle (clé « publishable » Supabase) après avoir exécuté supabase.sql.
    Tant que les deux sont vides, l'application tourne en mode démo : tout reste sur cet appareil.
    ============================================================ */
-const SRV = {url:'', cle:''};
+const SRV = {url:'https://byezbuxezwhfjyomnial.supabase.co', cle:'sb_publishable_AjZbFPpT5VAl0AlPY04O9Q_TUrx-Fgm'};
 const enLigne = () => !!(SRV.url && SRV.cle);
 
 const TYPES = {
@@ -1076,7 +1076,7 @@ setInterval(rafraichir, 30000);
 
 /* Mise à jour : une appli installée reste souvent ouverte en arrière-plan sans jamais se recharger.
    À chaque retour au premier plan, on compare avec version.json et on recharge si une version plus récente est en ligne. */
-const VERSION = 12;
+const VERSION = 13;
 document.getElementById('version').textContent = 'Version ' + VERSION;
 badge.textContent += ' · v' + VERSION;
 /* Mise à jour forcée : on jette le service worker et ses caches, puis on recharge depuis le serveur. */
