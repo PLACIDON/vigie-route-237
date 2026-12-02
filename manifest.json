@@ -1,0 +1,14 @@
+{
+  "name": "Vigie Route 237",
+  "short_name": "Vigie Route",
+  "description": "Zones de vigilance signalées par les conducteurs sur l'axe Yaoundé–Douala",
+  "start_url": "index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12355b",
+  "theme_color": "#12355b",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Vigie Route 237</title>
+<meta name="description" content="Zones de vigilance signalées par les conducteurs sur l'axe Yaoundé–Douala">
+<meta name="theme-color" content="#12355b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --marine:#12355b; --marine-2:#0c2540; --fond:#f4f6f8; --carte:#ffffff; --texte:#16212e; --doux:#5b6770;
+  --alerte:#d7263d; --ok:#1b8a5a; --bord:#dfe4ea; --ombre:0 6px 24px rgba(12,37,64,.22);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texte);background:var(--fond);overflow:hidden}
+button{font:inherit;cursor:pointer;border:0}
+#carte{position:fixed;inset:0;z-index:0;background:#dfe7ee}
+
+/* Barre du haut */
+#haut{position:fixed;top:0;left:0;right:0;z-index:500;display:flex;align-items:center;gap:10px;
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--marine);color:#fff}
+#haut h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.2px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mode{font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.16);white-space:nowrap}
+#mode.ligne{background:var(--ok)}
+#vitesse{min-width:62px;text-align:center;background:#fff;color:var(--marine-2);border-radius:10px;padding:3px 8px;line-height:1.05}
+#vitesse b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+#vitesse span{font-size:10px;color:var(--doux)}
+
+/* Bandeau d'alerte */
+#bandeau{position:fixed;left:10px;right:10px;top:calc(62px + env(safe-area-inset-top));z-index:600;display:none;
+  background:var(--alerte);color:#fff;border-radius:16px;padding:12px 14px;box-shadow:var(--ombre)}
+#bandeau.montre{display:block}
+#bandeau .ligne1{display:flex;align-items:center;gap:10px}
+#bandeau .ico{font-size:30px;line-height:1}
+#bandeau .titre{font-size:17px;font-weight:800}
+#bandeau .sous{font-size:13px;opacity:.92}
+#bandeau .dist{margin-left:auto;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#bandeau .votes{display:none;gap:8px;margin-top:10px}
+#bandeau.question .votes{display:flex}
+#bandeau .votes button{flex:1;padding:12px 8px;border-radius:12px;font-weight:800;font-size:15px}
+#btnOui{background:#fff;color:var(--alerte)}
+#btnNon{background:rgba(0,0,0,.25);color:#fff}
+
+/* Boutons flottants */
+.rond{position:fixed;right:12px;z-index:500;width:46px;height:46px;border-radius:50%;background:var(--carte);color:var(--marine);
+  box-shadow:var(--ombre);font-size:20px;display:grid;place-items:center}
+#btnCentre{bottom:calc(170px + env(safe-area-inset-bottom))}
+#btnSimu{bottom:calc(116px + env(safe-area-inset-bottom))}
+#btnSimu.actif{background:var(--marine);color:#fff}
+#btnInfo{left:12px;right:auto;bottom:calc(116px + env(safe-area-inset-bottom))}
+#btnSignaler{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:500;height:84px;border-radius:20px;
+  background:var(--alerte);color:#fff;font-size:22px;font-weight:800;letter-spacing:.3px;box-shadow:var(--ombre)}
+#btnSignaler:active{transform:scale(.985)}
+
+/* Feuille de choix du type */
+#voile{position:fixed;inset:0;z-index:900;background:rgba(12,37,64,.5);display:none;align-items:flex-end}
+#voile.montre{display:flex}
+#feuille{width:100%;background:var(--carte);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+#feuille h2{margin:0 0 12px;font-size:17px}
+#types{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#types button{background:var(--fond);border:2px solid var(--bord);border-radius:16px;padding:16px 8px;font-weight:700;font-size:15px;color:var(--texte)}
+#types button span{display:block;font-size:34px;margin-bottom:4px}
+#annuler{width:100%;margin-top:12px;padding:14px;border-radius:14px;background:transparent;color:var(--doux);font-weight:700}
+
+/* Accueil / consentement et aide */
+.plein{position:fixed;inset:0;z-index:1000;background:var(--marine);color:#fff;display:none;overflow:auto;
+  padding:calc(28px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}
+.plein.montre{display:block}
+.plein .boite{max-width:520px;margin:0 auto}
+.plein h2{font-size:26px;margin:0 0 6px}
+.plein p,.plein li{font-size:15px;line-height:1.5;color:#dbe6f2}
+.plein ul{padding-left:20px}
+.plein .gros{width:100%;margin-top:16px;padding:16px;border-radius:16px;background:#fff;color:var(--marine);font-size:17px;font-weight:800}
+.plein .lien{width:100%;margin-top:8px;padding:12px;background:transparent;color:#dbe6f2;text-decoration:underline}
+
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom));z-index:950;max-width:calc(100% - 140px);
+  background:var(--marine-2);color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;display:none;text-align:center}
+#toast.montre{display:block}
+
+.pastille{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;font-size:19px;box-shadow:0 2px 8px rgba(0,0,0,.35);border:2px solid currentColor}
+.moi{width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(26,115,232,.25)}
+.leaflet-top{top:calc(64px + env(safe-area-inset-top))}
+</style>
+</head>
+<body>
+
+<div id="carte"></div>
+
+<header id="haut">
+  <h1>Vigie Route 237</h1>
+  <span id="mode">Démo</span>
+  <div id="vitesse"><b id="kmh">–</b><span>km/h</span></div>
+</header>
+
+<div id="bandeau" role="alert">
+  <div class="ligne1">
+    <div class="ico" id="bIco"></div>
+    <div><div class="titre" id="bTitre"></div><div class="sous" id="bSous"></div></div>
+    <div class="dist" id="bDist"></div>
+  </div>
+  <div class="votes">
+    <button id="btnOui">Toujours là</button>
+    <button id="btnNon">Plus là</button>
+  </div>
+</div>
+
+<button class="rond" id="btnInfo" aria-label="Aide et confidentialité">?</button>
+<button class="rond" id="btnCentre" aria-label="Recentrer sur ma position">◎</button>
+<button class="rond" id="btnSimu" aria-label="Simuler un trajet" title="Simuler un trajet Yaoundé → Douala">▶</button>
+<button id="btnSignaler">SIGNALER</button>
+
+<div id="voile">
+  <div id="feuille">
+    <h2>Que voyez-vous ?</h2>
+    <div id="types"></div>
+    <button id="annuler">Annuler</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<section class="plein" id="accueil">
+  <div class="boite">
+    <h2>Vigie Route 237</h2>
+    <p>Les conducteurs de l'axe Yaoundé–Douala se préviennent entre eux des <b>zones de vigilance</b> : contrôles de vitesse, accidents, obstacles, chaussée dégradée.</p>
+    <ul>
+      <li><b>Sécurité d'abord.</b> Ne manipulez pas le téléphone en conduisant : confiez-le au passager ou fixez-le sur un support. Les alertes sont aussi vocales.</li>
+      <li><b>Votre position</b> sert uniquement à vous alerter et à placer vos signalements. Vos trajets ne sont ni enregistrés ni transmis.</li>
+      <li><b>Un signalement</b> est anonyme : il contient un type, une zone arrondie à environ 500 m, l'heure et un identifiant aléatoire de l'appareil.</li>
+      <li><b>Signalez vrai.</b> Les faux signalements sont supprimés par les autres conducteurs et peuvent engager votre responsabilité.</li>
+      <li>L'application ne signale pas les contrôles de police ou de gendarmerie.</li>
+    </ul>
+    <button class="gros" id="btnAccepter">J'accepte et je démarre</button>
+    <button class="lien" id="btnEffacer" hidden>Effacer mes données de cet appareil</button>
+  </div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ============================================================
+   Vigie Route 237 — prototype
+   Base partagée : remplir SRV.url et SRV.cle (clé « publishable » Supabase) après avoir exécuté supabase.sql.
+   Tant que les deux sont vides, l'application tourne en mode démo : tout reste sur cet appareil.
+   ============================================================ */
+const SRV = {url:'', cle:''};
+const enLigne = () => !!(SRV.url && SRV.cle);
+
+const TYPES = {
+  radar:    {nom:'Contrôle de vitesse', voix:'contrôle de vitesse',  ico:'📷', coul:'#d7263d', duree:120},
+  accident: {nom:'Accident',            voix:'accident',             ico:'⚠️', coul:'#f08700', duree:180},
+  obstacle: {nom:'Obstacle sur la voie',voix:'obstacle sur la voie', ico:'🚧', coul:'#7a4fd0', duree:360},
+  chaussee: {nom:'Chaussée dégradée',   voix:'chaussée dégradée',    ico:'🕳️', coul:'#5b6770', duree:4320}
+};
+const RAYON_ZONE = 800;      // rayon affiché d'une zone de vigilance (m)
+const DIST_ALERTE = 2000;    // distance de déclenchement de l'alerte (m)
+const DIST_QUESTION = 500;   // distance à laquelle on demande « toujours là ? » (m)
+const PAS = 0.005;           // arrondi des positions signalées (≈ 500 m)
+
+/* Axe pilote : tracé simplifié de la N3 Yaoundé → Douala (sert au repère visuel et à la simulation). */
+const N3 = [[3.848,11.502],[3.783,11.383],[3.817,11.150],[3.883,10.850],[3.850,10.517],[3.800,10.133],[3.990,9.830],[4.050,9.770]];
+
+/* ---------- Stockage local ---------- */
+let DB = {};
+try { DB = JSON.parse(localStorage.getItem('vigie237') || '{}') || {}; } catch { DB = {}; }
+const sauver = () => { try { localStorage.setItem('vigie237', JSON.stringify(DB)); } catch {} };
+if (!DB.appareil) { const a = new Uint8Array(16); crypto.getRandomValues(a); DB.appareil = [...a].map(x => x.toString(16).padStart(2,'0')).join(''); sauver(); }
+
+/* ---------- Géométrie ---------- */
+const RAD = Math.PI / 180;
+function dist(a, b){
+  const dLat = (b.lat - a.lat) * RAD, dLon = (b.lon - a.lon) * RAD;
+  const h = Math.sin(dLat/2)**2 + Math.cos(a.lat*RAD) * Math.cos(b.lat*RAD) * Math.sin(dLon/2)**2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+function cap(a, b){
+  const y = Math.sin((b.lon - a.lon) * RAD) * Math.cos(b.lat * RAD);
+  const x = Math.cos(a.lat*RAD) * Math.sin(b.lat*RAD) - Math.sin(a.lat*RAD) * Math.cos(b.lat*RAD) * Math.cos((b.lon - a.lon) * RAD);
+  return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+const ecart = (c1, c2) => { const d = Math.abs(c1 - c2) % 360; return d > 180 ? 360 - d : d; };
+const arrondi = v => Math.round(v / PAS) * PAS;
+
+const troncons = N3.slice(1).map((p, i) => { const a = {lat:N3[i][0], lon:N3[i][1]}, b = {lat:p[0], lon:p[1]}; return {a, b, l:dist(a, b), c:cap(a, b)}; });
+const LONGUEUR_N3 = troncons.reduce((s, t) => s + t.l, 0);
+function pointN3(m){
+  for (const t of troncons){
+    if (m <= t.l){ const k = m / t.l; return {lat:t.a.lat + (t.b.lat - t.a.lat) * k, lon:t.a.lon + (t.b.lon - t.a.lon) * k, cap:t.c}; }
+    m -= t.l;
+  }
+  const d = troncons[troncons.length - 1]; return {lat:d.b.lat, lon:d.b.lon, cap:d.c};
+}
+
+/* ---------- Accès aux données : démo (local) ou Supabase ---------- */
+async function rpc(fn, args){
+  const h = {'Content-Type':'application/json', apikey:SRV.cle};
+  if (SRV.cle.startsWith('eyJ')) h.Authorization = 'Bearer ' + SRV.cle;
+  const r = await fetch(SRV.url.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {method:'POST', headers:h, body:JSON.stringify(args)});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function semerDemo(){
+  if (DB.seme) return;
+  const n = Date.now();
+  DB.alertes = [[0.03,'radar'],[0.07,'obstacle'],[0.12,'accident'],[0.5,'chaussee']].map(([k, type], i) => {
+    const p = pointN3(LONGUEUR_N3 * k);
+    return {id:'ex' + i, type, lat:arrondi(p.lat), lon:arrondi(p.lon), cap:Math.round(p.cap), t:n - 12 * 60000, exp:n + TYPES[type].duree * 60000, oui:1 + i % 2, non:0, exemple:true};
+  });
+  DB.seme = true; sauver();
+}
+async function charger(){
+  if (enLigne()) return (await rpc('zones_actives', {})).filter(a => TYPES[a.type]);
+  const n = Date.now();
+  DB.alertes = (DB.alertes || []).filter(a => a.exp > n); sauver();
+  return DB.alertes.map(a => ({...a, age:Math.round((n - a.t) / 60000)}));
+}
+async function envoyer(type, p){
+  if (enLigne()) return rpc('signaler_route', {p_type:type, p_lat:p.lat, p_lon:p.lon, p_cap:p.cap == null ? null : Math.round(p.cap), p_appareil:DB.appareil});
+  const n = Date.now(), lat = arrondi(p.lat), lon = arrondi(p.lon);
+  const proche = (DB.alertes || []).find(a => a.type === type && dist(a, {lat, lon}) < 1000);
+  if (proche){ proche.exp = n + TYPES[type].duree * 60000; sauver(); return 'fusion'; }
+  (DB.alertes = DB.alertes || []).push({id:'l' + n, type, lat, lon, cap:p.cap == null ? null : Math.round(p.cap), t:n, exp:n + TYPES[type].duree * 60000, oui:0, non:0, mien:true});
+  sauver(); return 'ok';
+}
+async function voter(id, present){
+  if (enLigne()) return rpc('voter_route', {p_id:id, p_present:present, p_appareil:DB.appareil});
+  const a = (DB.alertes || []).find(x => x.id === id); if (!a) return 'invalide';
+  if (present){ a.oui++; a.exp = Math.max(a.exp, Date.now() + TYPES[a.type].duree * 30000); }
+  else { a.non++; a.exp = 0; }   // en démo, un seul « plus là » suffit ; en ligne il en faut deux
+  sauver(); return 'ok';
+}
+
+/* ---------- Carte ---------- */
+const carte = L.map('carte', {zoomControl:false, attributionControl:true}).setView([3.86, 10.75], 8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:18, attribution:'© OpenStreetMap'}).addTo(carte);
+L.polyline(N3, {color:'#12355b', weight:4, opacity:.35, dashArray:'6 8'}).addTo(carte);
+const coucheZones = L.layerGroup().addTo(carte);
+let marqueurMoi = null, suivre = true;
+carte.on('dragstart', () => { suivre = false; });
+
+let alertes = [];
+const vus = new Set();   // zones déjà annoncées pendant ce trajet
+function ageTexte(m){ return m < 1 ? "à l'instant" : m < 60 ? 'il y a ' + m + ' min' : 'il y a ' + Math.round(m / 60) + ' h'; }
+function dessiner(){
+  coucheZones.clearLayers();
+  for (const a of alertes){
+    const t = TYPES[a.type];
+    L.circle([a.lat, a.lon], {radius:RAYON_ZONE, color:t.coul, weight:2, fillOpacity:.18}).addTo(coucheZones);
+    const ic = L.divIcon({className:'', html:'<div class="pastille" style="color:' + t.coul + '">' + t.ico + '</div>', iconSize:[34,34], iconAnchor:[17,17]});
+    L.marker([a.lat, a.lon], {icon:ic}).addTo(coucheZones)
+      .bindPopup('<b>' + t.nom + '</b><br>Signalé ' + ageTexte(a.age) + '<br>' + a.oui + ' confirmation' + (a.oui > 1 ? 's' : '') + (a.exemple ? '<br><i>Exemple de démonstration</i>' : ''));
+  }
+}
+async function rafraichir(){
+  try { alertes = await charger(); dessiner(); verifier(); }
+  catch { toast('Réseau indisponible — dernières zones connues'); }
+}
+
+/* ---------- Position, vitesse, cap ---------- */
+let moi = null, veille = null;
+function majPosition(lat, lon, vit, c){
+  const avant = moi;
+  if (c == null && avant && dist(avant, {lat, lon}) > 30) c = cap(avant, {lat, lon});
+  if (c == null && avant) c = avant.cap;
+  moi = {lat, lon, cap:c};
+  document.getElementById('kmh').textContent = vit == null ? '–' : Math.round(vit * 3.6);
+  if (!marqueurMoi) marqueurMoi = L.marker([lat, lon], {icon:L.divIcon({className:'', html:'<div class="moi"></div>', iconSize:[20,20], iconAnchor:[10,10]}), zIndexOffset:1000}).addTo(carte);
+  else marqueurMoi.setLatLng([lat, lon]);
+  if (suivre) carte.setView([lat, lon], Math.max(carte.getZoom(), 13), {animate:true});
+  verifier();
+}
+function demarrerGPS(){
+  if (!navigator.geolocation){ toast('GPS indisponible sur cet appareil'); return; }
+  if (veille != null) return;
+  veille = navigator.geolocation.watchPosition(
+    p => { if (!simu) majPosition(p.coords.latitude, p.coords.longitude, p.coords.speed, p.coords.heading != null && !isNaN(p.coords.heading) && p.coords.speed > 1 ? p.coords.heading : null); },
+    e => { if (!simu) toast(e.code === 1 ? 'Position refusée — autorisez la localisation' : 'Position introuvable pour le moment'); },
+    {enableHighAccuracy:true, maximumAge:2000, timeout:20000});
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+}
+
+/* ---------- Simulation d'un trajet (pour tester sans rouler) ---------- */
+let simu = null, simuM = 0;
+function basculerSimu(){
+  const b = document.getElementById('btnSimu');
+  if (simu){ clearInterval(simu); simu = null; b.classList.remove('actif'); b.textContent = '▶'; toast('Simulation arrêtée'); return; }
+  simuM = 0; vus.clear(); fermerBandeau(); suivre = true; moi = null;
+  b.classList.add('actif'); b.textContent = '■'; toast('Simulation : Yaoundé → Douala (accélérée)');
+  simu = setInterval(() => {
+    simuM += 100;
+    if (simuM >= LONGUEUR_N3){ basculerSimu(); return; }
+    const p = pointN3(simuM); majPosition(p.lat, p.lon, 25, p.cap);
+  }, 400);
+}
+
+/* ---------- Alerte à l'approche ---------- */
+let cible = null;
+function dansMonSens(a){
+  if (moi.cap == null) return true;
+  if (ecart(moi.cap, cap(moi, a)) > 70) return false;                       // la zone est derrière ou sur le côté
+  if (a.type === 'radar' && a.cap != null && ecart(moi.cap, a.cap) > 100) return false;  // contrôle signalé dans l'autre sens
+  return true;
+}
+function verifier(){
+  if (!moi) return;
+  if (cible){
+    const a = alertes.find(x => x.id === cible.id);
+    if (!a) return fermerBandeau();
+    const d = dist(moi, a);
+    if (d < DIST_QUESTION) cible.question = true;
+    if (d > DIST_ALERTE + 800) return fermerBandeau();
+    return afficherBandeau(a, d);
+  }
+  let mieux = null, dMin = DIST_ALERTE;
+  for (const a of alertes){
+    if (vus.has(a.id)) continue;
+    const d = dist(moi, a);
+    if (d < dMin && dansMonSens(a)){ mieux = a; dMin = d; }
+  }
+  if (!mieux) return;
+  vus.add(mieux.id); cible = {id:mieux.id, question:dMin < DIST_QUESTION};
+  afficherBandeau(mieux, dMin); sonner();
+  parler('Zone de vigilance ' + (dMin > 950 ? 'dans ' + Math.round(dMin / 1000) + ' kilomètre' + (dMin >= 1500 ? 's' : '') : 'à ' + Math.round(dMin / 100) * 100 + ' mètres') + ' : ' + TYPES[mieux.type].voix);
+}
+function afficherBandeau(a, d){
+  const t = TYPES[a.type], b = document.getElementById('bandeau');
+  document.getElementById('bIco').textContent = t.ico;
+  document.getElementById('bTitre').textContent = cible.question ? 'Toujours là ?' : 'Zone de vigilance';
+  document.getElementById('bSous').textContent = t.nom + ' · signalé ' + ageTexte(a.age);
+  document.getElementById('bDist').textContent = cible.question ? '' : d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 50) * 50 + ' m';
+  b.style.background = t.coul;
+  document.getElementById('btnOui').style.color = t.coul;
+  b.classList.add('montre'); b.classList.toggle('question', !!cible.question);
+}
+function fermerBandeau(){ cible = null; document.getElementById('bandeau').classList.remove('montre', 'question'); }
+async function repondre(present){
+  if (!cible) return;
+  const id = cible.id; fermerBandeau();
+  try {
+    const r = await voter(id, present);
+    toast(r === 'deja' ? 'Vous avez déjà répondu pour cette zone' : present ? 'Merci, zone confirmée' : 'Merci, zone signalée comme levée');
+  } catch { toast('Réponse non envoyée (réseau)'); }
+  rafraichir();
+}
+
+/* ---------- Son et voix ---------- */
+let audio = null;
+function preparerSon(){ try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} }
+function sonner(){
+  if (!audio) return;
+  [0, .22, .44].forEach(dt => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(.25, audio.currentTime + dt); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dt + .16);
+    o.start(audio.currentTime + dt); o.stop(audio.currentTime + dt + .17);
+  });
+}
+function parler(txt){
+  try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+}
+
+/* ---------- Signaler ---------- */
+let dernierEnvoi = 0;
+const voile = document.getElementById('voile');
+document.getElementById('types').innerHTML = Object.entries(TYPES).map(([k, t]) => '<button data-type="' + k + '"><span>' + t.ico + '</span>' + t.nom + '</button>').join('');
+document.getElementById('btnSignaler').onclick = () => {
+  preparerSon();
+  if (!moi) return toast('Position inconnue — activez le GPS ou lancez la simulation ▶');
+  voile.classList.add('montre');
+};
+document.getElementById('annuler').onclick = () => voile.classList.remove('montre');
+voile.onclick = e => { if (e.target === voile) voile.classList.remove('montre'); };
+document.getElementById('types').onclick = async e => {
+  const b = e.target.closest('button[data-type]'); if (!b) return;
+  voile.classList.remove('montre');
+  if (Date.now() - dernierEnvoi < 60000) return toast('Un signalement par minute au maximum');
+  const ici = {...moi};
+  try {
+    const r = await envoyer(b.dataset.type, ici);
+    if (r === 'trop') return toast('Trop de signalements depuis cet appareil');
+    if (r === 'invalide') return toast('Signalement refusé (hors zone couverte)');
+    dernierEnvoi = Date.now();
+    toast(r === 'fusion' ? 'Zone déjà signalée — merci, elle est prolongée' : 'Merci ! Zone signalée aux autres conducteurs');
+    alertes = await charger();
+    alertes.filter(a => a.type === b.dataset.type && dist(a, ici) < 1500).forEach(a => vus.add(a.id));   // ne pas s'alerter soi-même
+    dessiner(); verifier();
+  } catch { toast('Envoi impossible — vérifiez le réseau'); }
+};
+
+/* ---------- Divers interface ---------- */
+let minuterieToast = null;
+function toast(txt){
+  const t = document.getElementById('toast'); t.textContent = txt; t.classList.add('montre');
+  clearTimeout(minuterieToast); minuterieToast = setTimeout(() => t.classList.remove('montre'), 3500);
+}
+document.getElementById('btnOui').onclick = () => repondre(true);
+document.getElementById('btnNon').onclick = () => repondre(false);
+document.getElementById('btnSimu').onclick = () => { preparerSon(); basculerSimu(); };
+document.getElementById('btnCentre').onclick = () => { suivre = true; if (moi) carte.setView([moi.lat, moi.lon], 14); else toast('Position inconnue pour le moment'); };
+
+const accueil = document.getElementById('accueil');
+document.getElementById('btnInfo').onclick = () => {
+  document.getElementById('btnAccepter').textContent = 'Fermer';
+  document.getElementById('btnEffacer').hidden = false;
+  accueil.classList.add('montre');
+};
+document.getElementById('btnAccepter').onclick = () => {
+  DB.accepte = true; sauver(); accueil.classList.remove('montre'); preparerSon(); demarrerGPS();
+};
+document.getElementById('btnEffacer').onclick = () => {
+  if (!confirm('Effacer toutes les données de Vigie Route 237 sur cet appareil ?')) return;
+  try { localStorage.removeItem('vigie237'); } catch {}
+  location.reload();
+};
+
+/* ---------- Démarrage ---------- */
+const badge = document.getElementById('mode');
+if (enLigne()){ badge.textContent = 'En ligne'; badge.classList.add('ligne'); } else semerDemo();
+if (DB.accepte) demarrerGPS(); else accueil.classList.add('montre');
+rafraichir();
+setInterval(rafraichir, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ rafraichir(); if (DB.accepte && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
